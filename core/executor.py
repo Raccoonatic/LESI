@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/26 15:59:12 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/26 16:00:41 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/26 16:56:23 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -20,6 +20,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Callable, Optional
 
+from core.logger import LESI_HOME, get_logger
 from core.models import (
     ExecutedRecord,
     ExecutionPlan,
@@ -29,7 +30,8 @@ from core.models import (
 )
 from providers.base import StorageProvider
 
-DEFAULT_MANIFEST_DIR = Path.home() / ".photo_organizer" / "manifests"
+DEFAULT_MANIFEST_DIR = LESI_HOME / "manifests"
+logger = get_logger(__name__)
 
 
 class InsufficientDestinationSpaceError(RuntimeError):
@@ -48,16 +50,28 @@ def execute_plan(
     if not plan.space_check.dest_has_space:
         req_gb = plan.space_check.required_dest_bytes / 1e9
         avail_gb = (plan.space_check.available_dest_bytes or 0) / 1e9
-        raise InsufficientDestinationSpaceError(
-            f"Destination needs at least {req_gb:.2f} GB free, but only {avail_gb:.2f} GB is available."
+        msg = (
+            f"Destination needs at least {req_gb:.2f} GB free, "
+            f"but only {avail_gb:.2f} GB is available."
         )
+        logger.error("Execution blocked — %s", msg)
+        raise InsufficientDestinationSpaceError(msg)
 
     if plan.config.mode == OperationMode.MOVE and not plan.space_check.trash_ok and not allow_no_trash_backup:
+        logger.warning("Execution paused — Trash warning not confirmed: %s", plan.space_check.trash_warning)
         raise RuntimeError(
             f"Trash capacity warning not confirmed: {plan.space_check.trash_warning}"
         )
 
     run_id = datetime.now().strftime("%Y%m%d_%H%M%S")
+    logger.info(
+        "Starting run %s (%s -> %s, mode=%s, operations=%d)",
+        run_id,
+        source_provider.kind,
+        dest_provider.kind,
+        plan.config.mode.value,
+        len(plan.operations),
+    )
     manifest = RunManifest(
         run_id=run_id,
         timestamp_iso=datetime.now().isoformat(),
@@ -144,6 +158,7 @@ def execute_plan(
                 )
             )
         except Exception as exc:
+            logger.exception("Transfer failed for %s -> %s: %s", op.source_file.name, op.dest_rel_path, exc)
             manifest.records.append(
                 ExecutedRecord(
                     source_id=op.source_file.provider_id,
@@ -162,6 +177,7 @@ def execute_plan(
     manifest_dir.mkdir(parents=True, exist_ok=True)
     manifest_path = manifest_dir / f"run_{run_id}.json"
     manifest_path.write_text(json.dumps(asdict(manifest), indent=2), encoding="utf-8")
+    logger.info("Finished run %s — manifest saved to %s", run_id, manifest_path)
     return manifest, manifest_path
 
 
@@ -188,6 +204,7 @@ def undo_manifest(
             dest_provider.delete_file_permanently(rec["dest_id"])
             reverted += 1
         except Exception as exc:
+            logger.exception("Undo failed for %s: %s", rec["dest_rel_path"], exc)
             errors.append(f"{rec['dest_rel_path']}: {exc}")
 
     # Clean up empty folders deepest-first
@@ -197,4 +214,5 @@ def undo_manifest(
         except Exception:
             pass
 
+    logger.info("Undo complete for %s — reverted=%d, errors=%d", manifest_path.name, reverted, len(errors))
     return reverted, errors

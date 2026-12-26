@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/26 15:55:53 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/26 15:56:25 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/26 16:56:24 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -16,9 +16,11 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from core.logger import LESI_HOME, get_logger
 from core.models import FolderLayer, OperationMode, OrganizerConfig
 
-DEFAULT_CONFIG_PATH = Path.home() / ".photo_organizer" / "settings.json"
+DEFAULT_CONFIG_PATH = LESI_HOME / "settings.json"
+logger = get_logger(__name__)
 
 
 def save_config(config: OrganizerConfig, path: Path = DEFAULT_CONFIG_PATH) -> None:
@@ -36,6 +38,7 @@ def save_config(config: OrganizerConfig, path: Path = DEFAULT_CONFIG_PATH) -> No
         "recursive": config.recursive,
     }
     path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    logger.info("Saved LESI configuration to %s", path)
 
 
 def load_config(path: Path = DEFAULT_CONFIG_PATH) -> OrganizerConfig:

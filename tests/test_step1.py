@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/26 15:59:52 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/26 16:00:40 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/26 16:52:08 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -72,8 +72,8 @@ def test_end_to_end_dates_collisions_uncharted_and_undo(tmp_path: Path):
     # 1. Single photo with EXIF (older than mtime -> EXIF wins)
     _make_jpeg(
         src / "holiday.jpeg",
-        exif_dt="2027:07:04 13:30:00",
-        mtime=datetime(2028, 1, 1, 9, 0),
+        exif_dt="2022:07:04 13:30:00",
+        mtime=datetime(2025, 1, 1, 9, 0),
     )
 
     # 2. WhatsApp date-only photo (filename day 2023-05-12 older than mtime -> 0000 time)
@@ -114,7 +114,7 @@ def test_end_to_end_dates_collisions_uncharted_and_undo(tmp_path: Path):
     assert all(r.status == "ok" for r in manifest.records)
 
     # Verify outputs
-    assert (dest / "2027/07-2027/IMG/040720271330_IMG.jpeg").exists()
+    assert (dest / "2022/07-2022/IMG/040720221330_IMG.jpeg").exists()
     assert (dest / "2023/05-2023/IMG/120520230000_IMG.jpg").exists()
     assert (dest / "2024/08-2024/IMG/200820241645_IMG.jpg").exists()
     assert (dest / "2026/03-2026/IMG/100320260915_IMG1.jpg").exists()

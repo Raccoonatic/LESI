@@ -7,7 +7,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/26 15:54:22 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/26 16:44:05 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/26 16:48:37 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -43,4 +43,4 @@ fi
 # 3. Run the test suite (forwards any extra flags you pass, e.g. -k "template")
 echo "[LESI] Using $(python --version) from $VENV_DIR"
 echo "[LESI] Running test suite..."
-pytest -v "$@"
+python -m pytest -v "$@"
