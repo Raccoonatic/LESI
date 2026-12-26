@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/26 19:30:40 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/26 19:30:47 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/26 21:16:02 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -165,8 +165,8 @@ class NotificationsDrawer(GlassCard):
 
         serif, _, _ = get_font_families()
         head = QHBoxLayout()
-        title = QLabel("✦  Lantern Log")
-        title_font = QFont(serif, 15)
+        title = QLabel("✦ Lantern Logs")
+        title_font = QFont(serif, 19)
         title_font.setWeight(QFont.Weight.Bold)
         title.setFont(title_font)
         title.setStyleSheet(f"color: {theme.accent_blue_fire}; background: transparent;")

@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/26 19:34:44 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/26 19:34:54 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/26 21:17:01 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -92,18 +92,18 @@ class AboutDialogCard(GlassCard):
             img_lbl.setStyleSheet("background: transparent;")
             lay.addWidget(img_lbl)
 
-        title = QLabel("L.E.S.I.")
-        t_font = QFont(serif, 22)
+        title = QLabel("LESI")
+        t_font = QFont(serif, 26)
         t_font.setWeight(QFont.Weight.Bold)
         title.setFont(t_font)
         title.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        title.setStyleSheet("background: transparent;")
+        title.setStyleSheet(f"color: {theme.accent_gold}; background: transparent;")
         lay.addWidget(title)
 
         sub = QLabel("LOCAL & EXTERNAL STORAGE INDEXER")
         sub.setAlignment(Qt.AlignmentFlag.AlignCenter)
         sub.setStyleSheet(
-            f"color: {theme.accent_ochre}; font-size: 10px; font-weight: 700; letter-spacing: 1.5px; background: transparent;"
+            f"color: {theme.accent_ochre}; font-size: 11px; font-weight: 700; letter-spacing: 1.6px; background: transparent;"
         )
         lay.addWidget(sub)
 
@@ -221,11 +221,11 @@ class PreFlightDialogCard(GlassCard):
         lay.setContentsMargins(22, 18, 22, 18)
         lay.setSpacing(10)
 
-        head = QLabel("✦  PRE-FLIGHT CONFIRMATION")
-        h_font = QFont(serif, 15)
+        head = QLabel("✦ PRE-FLIGHT CONFIRMATION")
+        h_font = QFont(serif, 18)
         h_font.setWeight(QFont.Weight.Bold)
         head.setFont(h_font)
-        head.setStyleSheet(f"color: {theme.accent_ochre}; background: transparent;")
+        head.setStyleSheet(f"color: {theme.accent_gold}; background: transparent;")
         lay.addWidget(head)
 
         # Config summary

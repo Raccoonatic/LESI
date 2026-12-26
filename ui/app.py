@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/26 19:37:02 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/26 19:37:13 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/26 21:24:41 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -28,18 +28,17 @@ from PySide6.QtCore import (
 )
 from PySide6.QtGui import QFont, QGuiApplication
 from PySide6.QtWidgets import (
-    QCheckBox,
     QFileDialog,
     QGraphicsBlurEffect,
     QHBoxLayout,
     QLabel,
     QMainWindow,
-    QRadioButton,
     QVBoxLayout,
     QWidget,
 )
 
 from core.config_store import DEFAULT_CONFIG_PATH, load_config, save_config
+from core.drive_keys import AmuletStatus, test_drive_connection
 from core.executor import (
     DEFAULT_MANIFEST_DIR,
     InsufficientDestinationSpaceError,
@@ -63,6 +62,7 @@ from ui.assets import (
     media_mode_from_extensions,
 )
 from ui.background import CosmicBackdrop
+from ui.faq_modal import FaqDialogCard
 from ui.modals import (
     AboutDialogCard,
     BlurModalOverlay,
@@ -75,6 +75,9 @@ from ui.progress_window import FloatingProgressWindow
 from ui.settings_drawer import SettingsDrawer
 from ui.theme import build_global_stylesheet, get_font_families, get_theme
 from ui.widgets import (
+    BannerTitleWidget,
+    BlueFireCheckBox,
+    CopyMoveSwitch,
     FloatingCornerTrigger,
     GlassCard,
     MagicButton,
@@ -88,7 +91,7 @@ _DRAWER_MARGIN = 14
 
 
 class _WorkerBridge(QObject):
-    """Thread-safe signal bridge so background threads always update Qt on the main thread."""
+    """Thread-safe signal bridge so background threads update Qt on the main thread."""
 
     verifyDone = Signal(bool, bool, str)             # is_dest, ok, message
     preflightReady = Signal(object, object, object)  # plan, src_p, dst_p
@@ -102,6 +105,7 @@ class _WorkerBridge(QObject):
     updateCheckFailed = Signal(str)
     updateApplyDone = Signal(object)                 # UpdateApplyResult
     updateApplyFailed = Signal(str)
+    driveTestDone = Signal(object)                   # AmuletStatus
 
 
 class LesiMainWindow(QMainWindow):
@@ -118,7 +122,7 @@ class LesiMainWindow(QMainWindow):
         self._notif_open = False
         self._progress_win: Optional[FloatingProgressWindow] = None
 
-        self.setWindowTitle("L.E.S.I. — Local & External Storage Indexer")
+        self.setWindowTitle("LESI — Local & External Storage Indexer")
         self.setWindowIcon(self.assets.get_window_icon())
         self.setStyleSheet(build_global_stylesheet(self.theme))
 
@@ -126,23 +130,20 @@ class LesiMainWindow(QMainWindow):
         screen = QGuiApplication.primaryScreen()
         if screen is not None:
             geo = screen.availableGeometry()
-            init_w = max(760, int(geo.width() * 0.50))
-            init_h = max(540, int(geo.height() * 0.50))
+            init_w = max(820, int(geo.width() * 0.50))
+            init_h = max(600, int(geo.height() * 0.50))
             self.resize(init_w, init_h)
             self.move(
                 geo.left() + (geo.width() - init_w) // 2,
                 geo.top() + (geo.height() - init_h) // 2,
             )
         else:
-            self.resize(920, 620)
-        self.setMinimumSize(720, 520)
+            self.resize(960, 660)
+        self.setMinimumSize(760, 560)
 
         self._bridge = _WorkerBridge(self)
         self._connect_bridge()
 
-        # Root container holds:
-        #   1) _stage (backdrop + workspace + drawers + corner buttons) -> blurred during popups
-        #   2) _modal_overlay (frosted popup on top, razor sharp, locks everything behind it)
         self._root = QWidget(self)
         self.setCentralWidget(self._root)
 
@@ -157,20 +158,18 @@ class LesiMainWindow(QMainWindow):
 
         self._modal_overlay = BlurModalOverlay(self._root)
 
-        # Click-outside scrim to close drawers cleanly
         self._drawer_scrim = QWidget(self._stage)
-        self._drawer_scrim.setStyleSheet("background: rgba(6, 10, 18, 95);")
+        self._drawer_scrim.setStyleSheet("background: rgba(6, 10, 18, 105);")
         self._drawer_scrim.hide()
         self._drawer_scrim.mousePressEvent = self._on_scrim_clicked  # type: ignore[method-assign]
 
-        # Re-raise drawers & floating corner icons above the scrim
         self._settings_drawer.raise_()
         self._notif_drawer.raise_()
         self._cog_btn.raise_()
         self._lantern_btn.raise_()
 
     # ------------------------------------------------------------------
-    # Workspace Construction (Clean, No Top Nav Bar)
+    # Workspace Construction
     # ------------------------------------------------------------------
 
     def _build_workspace(self) -> None:
@@ -179,36 +178,13 @@ class LesiMainWindow(QMainWindow):
         self._workspace = QWidget(self._stage)
         self._workspace.setStyleSheet("background: transparent;")
         self._ws_layout = QVBoxLayout(self._workspace)
-        self._ws_layout.setContentsMargins(46, 26, 46, 32)
-        self._ws_layout.setSpacing(14)
+        self._ws_layout.setContentsMargins(46, 18, 46, 36)
+        self._ws_layout.setSpacing(12)
 
-        # Minimal floating brand mark + wordmark (no heavy navbar)
-        top_row = QHBoxLayout()
-        top_row.setSpacing(10)
-
-        mark = self.assets.compact_mark(34)
-        if mark is not None:
-            mark_lbl = QLabel()
-            mark_lbl.setPixmap(mark)
-            mark_lbl.setCursor(Qt.CursorShape.PointingHandCursor)
-            mark_lbl.setToolTip("About L.E.S.I.")
-            mark_lbl.mousePressEvent = lambda _e: self._open_about()  # type: ignore[method-assign]
-            top_row.addWidget(mark_lbl)
-
-        wordmark = QLabel("L.E.S.I.")
-        w_font = QFont(serif, 20)
-        w_font.setWeight(QFont.Weight.Bold)
-        wordmark.setFont(w_font)
-        wordmark.setCursor(Qt.CursorShape.PointingHandCursor)
-        wordmark.setToolTip("Click to view About L.E.S.I.")
-        wordmark.mousePressEvent = lambda _e: self._open_about()  # type: ignore[method-assign]
-        top_row.addWidget(wordmark)
-
-        subtitle = QLabel("Local & External Storage Indexer")
-        subtitle.setStyleSheet(f"color: {self.theme.text_muted}; font-size: 11px; padding-top: 4px;")
-        top_row.addWidget(subtitle)
-        top_row.addStretch(1)
-        self._ws_layout.addLayout(top_row)
+        # Top-center floating wave banner title: L E S I (no dots, no logo, no description)
+        self.banner_title = BannerTitleWidget(self.theme, self.assets)
+        self.banner_title.clicked.connect(self._open_about)
+        self._ws_layout.addWidget(self.banner_title, alignment=Qt.AlignmentFlag.AlignHCenter)
 
         self._ws_layout.addStretch(1)
 
@@ -219,7 +195,7 @@ class LesiMainWindow(QMainWindow):
         self._center_layout.setContentsMargins(0, 0, 0, 0)
         self._center_layout.setSpacing(14)
 
-        # Source & Destination frosted fields with magic swirl verification
+        # Source & Destination frosted fields
         self.source_field = MagicPathField(
             "SOURCE",
             "Select a local folder or paste a Google Drive folder link…",
@@ -240,48 +216,38 @@ class LesiMainWindow(QMainWindow):
         self.dest_field.verifyClicked.connect(lambda: self._verify_folder(is_dest=True))
         self._center_layout.addWidget(self.dest_field)
 
-        # Controls Frosted Card (Mode + Animated Photos/Both/Videos Switch + Subfolders)
-        controls_card = GlassCard(self.theme, radius=15, strong=False)
+        # Frosted Controls Card:
+        #   - Centered Copy / Move animated toggle
+        #   - Centered Blue-Fire Subfolders checkbox right underneath
+        #   - Photos / Both / Videos animated toggle beneath
+        controls_card = GlassCard(self.theme, radius=16, strong=False)
         c_lay = QVBoxLayout(controls_card)
-        c_lay.setContentsMargins(16, 14, 16, 14)
-        c_lay.setSpacing(12)
+        c_lay.setContentsMargins(18, 16, 18, 16)
+        c_lay.setSpacing(10)
 
-        row_top = QHBoxLayout()
-        row_top.setSpacing(14)
+        mode_title = QLabel("MODE")
+        m_font = QFont(serif, 11)
+        m_font.setWeight(QFont.Weight.Bold)
+        m_font.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 1.5)
+        mode_title.setFont(m_font)
+        mode_title.setStyleSheet(f"color: {self.theme.accent_gold}; background: transparent;")
+        c_lay.addWidget(mode_title, alignment=Qt.AlignmentFlag.AlignHCenter)
 
-        mode_lbl = QLabel("MODE")
-        mode_lbl.setStyleSheet(
-            f"color: {self.theme.accent_ochre}; font-size: 10px; font-weight: 700; letter-spacing: 1.2px; background: transparent;"
+        self.mode_switch = CopyMoveSwitch(self.theme, initial=self.config_data.mode)
+        self.mode_switch.setToolTip(
+            "Copy: Safe default — leaves originals untouched.\n"
+            "Move: Copy → MD5 bit-for-bit verification → send originals to Trash."
         )
-        row_top.addWidget(mode_lbl)
+        c_lay.addWidget(self.mode_switch, alignment=Qt.AlignmentFlag.AlignHCenter)
 
-        self.copy_radio = QRadioButton("Copy")
-        self.copy_radio.setToolTip("Safe default: leaves all original files completely untouched.")
-        self.move_radio = QRadioButton("Move")
-        self.move_radio.setToolTip("Safe move: Copy → MD5 bit-for-bit verification → send original to Trash.")
-        if self.config_data.mode == OperationMode.MOVE:
-            self.move_radio.setChecked(True)
-        else:
-            self.copy_radio.setChecked(True)
-        row_top.addWidget(self.copy_radio)
-        row_top.addWidget(self.move_radio)
+        self.recursive_cb = BlueFireCheckBox("Subfolders", self.theme, checked=self.config_data.recursive)
+        self.recursive_cb.setToolTip("Also scan nested subfolders inside the Source directory.")
+        c_lay.addWidget(self.recursive_cb, alignment=Qt.AlignmentFlag.AlignHCenter)
 
-        row_top.addStretch(1)
-
-        self.recursive_cb = QCheckBox("Subfolders")
-        self.recursive_cb.setChecked(self.config_data.recursive)
-        self.recursive_cb.setToolTip("Also scan nested folders inside the Source directory.")
-        row_top.addWidget(self.recursive_cb)
-        c_lay.addLayout(row_top)
-
-        # Animated 3-way Photos / Both / Videos squish switch
-        switch_row = QHBoxLayout()
-        switch_row.setSpacing(12)
-        media_lbl = QLabel("MEDIA")
-        media_lbl.setStyleSheet(
-            f"color: {self.theme.accent_ochre}; font-size: 10px; font-weight: 700; letter-spacing: 1.2px; background: transparent;"
-        )
-        switch_row.addWidget(media_lbl)
+        media_title = QLabel("MEDIA")
+        media_title.setFont(m_font)
+        media_title.setStyleSheet(f"color: {self.theme.accent_gold}; padding-top: 4px; background: transparent;")
+        c_lay.addWidget(media_title, alignment=Qt.AlignmentFlag.AlignHCenter)
 
         initial_media = media_mode_from_extensions(self.config_data.extensions)
         self.media_switch = TriMediaSwitch(self.theme, initial=initial_media)
@@ -290,26 +256,25 @@ class LesiMainWindow(QMainWindow):
             "Videos: .mp4, .mov, .avi, .mkv, .wmv, .m4v, .3gp, .webm, .mts\n"
             "Both: Organize all photos and videos together in one run."
         )
-        switch_row.addWidget(self.media_switch, stretch=1)
-        c_lay.addLayout(switch_row)
+        c_lay.addWidget(self.media_switch)
 
         self._center_layout.addWidget(controls_card)
 
-        # Primary Action Buttons (Undo in reddish-magenta, GO! in aquamarine bright green)
+        # Primary Action Buttons (Borderless Undo in magenta, GO! in aquamarine)
         action_row = QHBoxLayout()
         action_row.setSpacing(14)
 
-        self.undo_btn = MagicButton("↺  Undo Last Run", self.theme, variant="magenta", height=42)
-        self.undo_btn.setMinimumWidth(168)
+        self.undo_btn = MagicButton("↺  Undo Last Run", self.theme, variant="magenta", height=44)
+        self.undo_btn.setMinimumWidth(180)
         self.undo_btn.setToolTip("Cleanly revert the most recent run using its saved undo manifest.")
         self.undo_btn.clicked.connect(self._prompt_undo_last_run)
         action_row.addWidget(self.undo_btn)
 
         action_row.addStretch(1)
 
-        self.go_btn = MagicButton("GO!  ✦", self.theme, variant="aquamarine", height=44)
-        self.go_btn.setMinimumWidth(190)
-        go_font = QFont(sans, 11)
+        self.go_btn = MagicButton("GO!  ✦", self.theme, variant="aquamarine", height=46)
+        self.go_btn.setMinimumWidth(204)
+        go_font = QFont(sans, 12)
         go_font.setWeight(QFont.Weight.Bold)
         self.go_btn.setFont(go_font)
         self.go_btn.setToolTip("Scan files, verify free space, and open Pre-Flight Confirmation.")
@@ -322,7 +287,7 @@ class LesiMainWindow(QMainWindow):
         self._ws_layout.addStretch(2)
 
     # ------------------------------------------------------------------
-    # Sliding Drawers & Floating Bobbing Corner Triggers
+    # Wide Sliding Drawers (Icon rides into the opposite third of screen)
     # ------------------------------------------------------------------
 
     def _build_drawers_and_triggers(self) -> None:
@@ -331,6 +296,11 @@ class LesiMainWindow(QMainWindow):
         self._settings_drawer.themeChanged.connect(self._on_theme_changed)
         self._settings_drawer.checkUpdatesRequested.connect(self._start_update_check)
         self._settings_drawer.applyUpdateRequested.connect(self._start_update_apply)
+        self._settings_drawer.driveTestRequested.connect(self._start_drive_amulet_test)
+        self._settings_drawer.faqRequested.connect(self._open_faq)
+        self._settings_drawer.driveNotice.connect(
+            lambda t, s, k: self._push_notification(t, s, s, kind=k)
+        )
 
         self._notif_drawer = NotificationsDrawer(self.notifications_store, self.theme, self._stage)
         self._notif_drawer.unreadStateChanged.connect(self._on_unread_changed)
@@ -347,7 +317,8 @@ class LesiMainWindow(QMainWindow):
         self._notif_anims: list[QPropertyAnimation] = []
 
     def _drawer_width(self) -> int:
-        return max(320, min(420, int(self.width() * 0.42)))
+        # Wide ~66% span so the riding cog/lantern lands in the opposite third of the screen
+        return max(440, min(int(self.width() * 0.68), int(self.width() * 0.66)))
 
     def _layout_floating_elements(self) -> None:
         w, h = self._root.width(), self._root.height()
@@ -357,29 +328,32 @@ class LesiMainWindow(QMainWindow):
         self._drawer_scrim.setGeometry(0, 0, w, h)
         self._modal_overlay.setGeometry(0, 0, w, h)
 
-        # Responsive sizing: adapt center panel width & margins to window size
         side_pad = max(44, min(110, int(w * 0.08)))
-        self._ws_layout.setContentsMargins(side_pad, 24, side_pad, 36)
-        self._center_wrap.setFixedWidth(min(740, max(540, w - side_pad * 2)))
+        self._ws_layout.setContentsMargins(side_pad, 18, side_pad, 36)
+        self._center_wrap.setFixedWidth(min(760, max(540, w - side_pad * 2)))
 
         dw = self._drawer_width()
         dh = max(240, h - _DRAWER_MARGIN * 2)
 
-        # Settings drawer (right edge) + Cog button
+        # Settings drawer (right edge) + Cog riding into the left third
         sx = (w - dw - _DRAWER_MARGIN) if self._settings_open else (w + 16)
         self._settings_drawer.setGeometry(sx, _DRAWER_MARGIN, dw, dh)
 
-        cog_x = (w - dw - _DRAWER_MARGIN - self._cog_btn.width() - 8) if self._settings_open else (w - self._cog_btn.width() - 18)
+        cog_x = (
+            (w - dw - _DRAWER_MARGIN - self._cog_btn.width() - 10)
+            if self._settings_open
+            else (w - self._cog_btn.width() - 18)
+        )
         cog_y = h - self._cog_btn.height() - 16
-        self._cog_btn.move(cog_x, cog_y)
+        self._cog_btn.move(max(12, cog_x), cog_y)
 
-        # Notifications drawer (left edge) + Lantern button
+        # Notifications drawer (left edge) + Lantern riding into the right third
         nx = _DRAWER_MARGIN if self._notif_open else (-dw - 16)
         self._notif_drawer.setGeometry(nx, _DRAWER_MARGIN, dw, dh)
 
-        lan_x = (_DRAWER_MARGIN + dw + 8) if self._notif_open else 18
+        lan_x = (_DRAWER_MARGIN + dw + 10) if self._notif_open else 18
         lan_y = h - self._lantern_btn.height() - 16
-        self._lantern_btn.move(lan_x, lan_y)
+        self._lantern_btn.move(min(w - self._lantern_btn.width() - 12, lan_x), lan_y)
 
     def resizeEvent(self, event) -> None:  # type: ignore[override]
         super().resizeEvent(event)
@@ -399,7 +373,7 @@ class LesiMainWindow(QMainWindow):
 
         for widget, end_pt in ((drawer, drawer_end), (trigger, trigger_end)):
             anim = QPropertyAnimation(widget, b"pos", self)
-            anim.setDuration(300)
+            anim.setDuration(320)
             anim.setStartValue(widget.pos())
             anim.setEndValue(end_pt)
             anim.setEasingCurve(QEasingCurve.Type.OutCubic)
@@ -423,16 +397,18 @@ class LesiMainWindow(QMainWindow):
         self._settings_drawer.resize(dw, max(240, h - _DRAWER_MARGIN * 2))
 
         drawer_end = QPoint((w - dw - _DRAWER_MARGIN) if opening else (w + 16), _DRAWER_MARGIN)
-        cog_end = QPoint(
-            (w - dw - _DRAWER_MARGIN - self._cog_btn.width() - 8) if opening else (w - self._cog_btn.width() - 18),
-            h - self._cog_btn.height() - 16,
+        cog_x = (
+            max(12, w - dw - _DRAWER_MARGIN - self._cog_btn.width() - 10)
+            if opening
+            else (w - self._cog_btn.width() - 18)
         )
+        cog_end = QPoint(cog_x, h - self._cog_btn.height() - 16)
         self._sync_drawer_scrim()
         self._animate_pair(self._settings_drawer, self._cog_btn, drawer_end, cog_end, self._settings_anims)
 
     def _set_notif_open(self, opening: bool) -> None:
         self._notif_open = opening
-        h = self._root.height()
+        w, h = self._root.width(), self._root.height()
         dw = self._drawer_width()
         self._notif_drawer.resize(dw, max(240, h - _DRAWER_MARGIN * 2))
 
@@ -441,7 +417,12 @@ class LesiMainWindow(QMainWindow):
             self._notif_drawer.refresh()
 
         drawer_end = QPoint(_DRAWER_MARGIN if opening else (-dw - 16), _DRAWER_MARGIN)
-        lan_end = QPoint((_DRAWER_MARGIN + dw + 8) if opening else 18, h - self._lantern_btn.height() - 16)
+        lan_x = (
+            min(w - self._lantern_btn.width() - 12, _DRAWER_MARGIN + dw + 10)
+            if opening
+            else 18
+        )
+        lan_end = QPoint(lan_x, h - self._lantern_btn.height() - 16)
         self._sync_drawer_scrim()
         self._animate_pair(self._notif_drawer, self._lantern_btn, drawer_end, lan_end, self._notif_anims)
 
@@ -480,7 +461,7 @@ class LesiMainWindow(QMainWindow):
         self._lantern_btn.set_lit(has_unread)
 
     # ------------------------------------------------------------------
-    # Strict Blurred Popups & Close Guard
+    # Strict Blurred Popups, FAQ Grimoire & Close Guard
     # ------------------------------------------------------------------
 
     def _show_blocking_modal(self, card: QWidget) -> None:
@@ -515,8 +496,17 @@ class LesiMainWindow(QMainWindow):
         card.closed.connect(self._close_blocking_modal)
         self._show_blocking_modal(card)
 
+    def _open_faq(self) -> None:
+        card = FaqDialogCard(
+            self.theme,
+            max_width=int(self.width() * 0.88),
+            max_height=int(self.height() * 0.84),
+        )
+        card.closed.connect(self._close_blocking_modal)
+        self._show_blocking_modal(card)
+
     def closeEvent(self, event) -> None:  # type: ignore[override]
-        # Lock closing LESI while any blocking popup is open!
+        # Lock closing LESI while any blocking popup is open
         if self._modal_overlay.isVisible():
             event.ignore()
             return
@@ -531,15 +521,14 @@ class LesiMainWindow(QMainWindow):
 
     def _active_config(self) -> OrganizerConfig:
         base = self._settings_drawer.build_config_snapshot(self.config_data)
-        mode = OperationMode.MOVE if self.move_radio.isChecked() else OperationMode.COPY
         media_mode: MediaFilterMode = self.media_switch.mode()
-        base.mode = mode
+        base.mode = self.mode_switch.mode()
         base.extensions = extensions_for_media_mode(media_mode)
         base.recursive = self.recursive_cb.isChecked()
         return base
 
     def _on_settings_saved(self, updated: OrganizerConfig) -> None:
-        updated.mode = OperationMode.MOVE if self.move_radio.isChecked() else OperationMode.COPY
+        updated.mode = self.mode_switch.mode()
         updated.extensions = extensions_for_media_mode(self.media_switch.mode())
         updated.recursive = self.recursive_cb.isChecked()
         save_config(updated, DEFAULT_CONFIG_PATH)
@@ -603,11 +592,29 @@ class LesiMainWindow(QMainWindow):
                 message,
                 kind="error",
             )
-            self._show_error_modal(
-                f"{side} Access Failed",
-                message,
-                show_log_hint=True,
-            )
+            self._show_error_modal(f"{side} Access Failed", message, show_log_hint=True)
+
+    # ------------------------------------------------------------------
+    # Drive Amulet Live Connection Test
+    # ------------------------------------------------------------------
+
+    def _start_drive_amulet_test(self) -> None:
+        self._settings_drawer.drive_amulet_section.set_testing_busy(True)
+
+        def worker() -> None:
+            status = test_drive_connection(self.gdrive_provider)
+            self._bridge.driveTestDone.emit(status)
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _on_drive_test_done(self, status: AmuletStatus) -> None:
+        self._settings_drawer.drive_amulet_section.set_testing_busy(False)
+        self._settings_drawer.drive_amulet_section.apply_status(status)
+        if status.state == "ok":
+            self._push_notification("Drive Amulet Attuned", status.detail, status.detail, kind="success")
+        else:
+            self._push_notification("Drive Amulet Error", status.title, status.detail, kind="error")
+            self._show_error_modal("Google Drive Connection Failed", status.detail, show_log_hint=True)
 
     # ------------------------------------------------------------------
     # Pre-Flight -> Confirmation -> Floating Progress -> Run Summary
@@ -724,7 +731,6 @@ class LesiMainWindow(QMainWindow):
         self._close_blocking_modal()
         self._set_busy(True)
 
-        # Independent movable progress window (can be dragged freely outside LESI!)
         self._progress_win = FloatingProgressWindow(self.theme, "Organizing Media…")
         self._progress_win.move(self.x() + 60, self.y() + 60)
         self._progress_win.show()
@@ -978,7 +984,12 @@ class LesiMainWindow(QMainWindow):
             busy=False,
             tone="error",
         )
-        self._push_notification("Update Failed (Rolled Back)", "Update failed and previous files were restored.", err, kind="error")
+        self._push_notification(
+            "Update Failed (Rolled Back)",
+            "Update failed and previous files were restored.",
+            err,
+            kind="error",
+        )
         self._show_error_modal("Update Failed", err, show_log_hint=True)
 
     # ------------------------------------------------------------------
@@ -998,3 +1009,4 @@ class LesiMainWindow(QMainWindow):
         self._bridge.updateCheckFailed.connect(self._on_update_check_failed)
         self._bridge.updateApplyDone.connect(self._on_update_apply_done)
         self._bridge.updateApplyFailed.connect(self._on_update_apply_failed)
+        self._bridge.driveTestDone.connect(self._on_drive_test_done)

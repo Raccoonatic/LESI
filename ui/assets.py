@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/26 19:08:03 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/26 19:08:52 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/26 20:58:23 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -38,6 +38,10 @@ def get_project_root() -> Path:
 
 def resource_path(relative: str) -> Path:
     return get_project_root() / relative
+
+
+def get_faq_dir() -> Path:
+    return resource_path("docs/faq")
 
 
 def format_bytes(num_bytes: Optional[int]) -> str:
@@ -147,10 +151,30 @@ class AssetManager:
         return QIcon(str(chosen)) if chosen.exists() else QIcon()
 
     def compact_mark(self, size: int = 34):
-        return self.get_pixmap("favicon.png", size, size)
+        return self.get_pixmap("main.png", size, size)
 
     def about_mark(self, size: int = 124):
         return self.get_pixmap("main.png", size, size)
 
     def error_mark(self, size: int = 108):
         return self.get_pixmap("bw.png", size, size)
+
+    def banner_letter(self, letter: str, target_height: int = 58):
+        from PySide6.QtCore import Qt
+        from PySide6.QtGui import QPixmap
+
+        key = (f"letter_{letter}", 0, target_height)
+        if key in self._pixmap_cache:
+            return self._pixmap_cache[key]
+
+        path = resource_path(f".assets/{letter}.png")
+        if not path.exists():
+            return None
+
+        pix = QPixmap(str(path))
+        if pix.isNull():
+            return None
+
+        scaled = pix.scaledToHeight(target_height, Qt.TransformationMode.SmoothTransformation)
+        self._pixmap_cache[key] = scaled
+        return scaled
