@@ -1,0 +1,35 @@
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Python bytecode & caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+
+# Automated test caches
+.pytest_cache/
+.coverage
+htmlcov/
+
+# PyInstaller build artifacts (keep lesi.spec tracked for Step 4)
+build/
+dist/
+
+# Secrets & local runtime files (extra safety net alongside ~/.lesi/)
+credentials.json
+token.json
+settings.json
+.env
+*.log
+
+# Editor & OS clutter
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+Thumbs.db
