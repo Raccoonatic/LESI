@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/26 15:59:12 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/26 16:56:23 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/26 17:03:15 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -114,7 +114,20 @@ def execute_plan(
             preserve_dt = op.resolved_date.dt if op.resolved_date else op.source_file.modified_time
             local_src = source_provider.get_local_path(op.source_file)
 
-            if local_src is not None:
+            if (
+                source_provider.kind == "gdrive"
+                and dest_provider.kind == "gdrive"
+                and hasattr(dest_provider, "copy_within_drive")
+            ):
+                # Fast server-side copy inside Google Drive (no download/upload round-trip)
+                dest_id, dest_md5 = dest_provider.copy_within_drive(
+                    op.source_file.provider_id,
+                    plan.dest_ref,
+                    op.dest_rel_folder,
+                    op.dest_filename,
+                    preserve_mtime=preserve_dt,
+                )
+            elif local_src is not None:
                 dest_id, dest_md5 = dest_provider.copy_from_local_file(
                     local_src,
                     plan.dest_ref,
@@ -197,10 +210,33 @@ def undo_manifest(
         try:
             # If it was a MOVE, restore the file from destination back to source first
             if rec["mode"] == "move":
-                src_path = Path(rec["source_id"])
                 if source_provider.kind == "local":
+                    src_path = Path(rec["source_id"])
                     src_path.parent.mkdir(parents=True, exist_ok=True)
                     dest_provider.download_to_local(rec["dest_id"], src_path)
+                elif source_provider.kind == "gdrive":
+                    restored = False
+                    if rec.get("trashed_source") and hasattr(source_provider, "restore_from_trash"):
+                        restored = source_provider.restore_from_trash(rec["source_id"])
+                    if not restored:
+                        orig_name = Path(rec["dest_rel_path"]).name
+                        if dest_provider.kind == "gdrive" and hasattr(source_provider, "copy_within_drive"):
+                            source_provider.copy_within_drive(
+                                rec["dest_id"],
+                                raw["source_ref"],
+                                "",
+                                orig_name,
+                            )
+                        else:
+                            with tempfile.TemporaryDirectory() as tmp:
+                                tmp_file = Path(tmp) / orig_name
+                                dest_provider.download_to_local(rec["dest_id"], tmp_file)
+                                source_provider.copy_from_local_file(
+                                    tmp_file,
+                                    raw["source_ref"],
+                                    "",
+                                    orig_name,
+                                )
             dest_provider.delete_file_permanently(rec["dest_id"])
             reverted += 1
         except Exception as exc:
