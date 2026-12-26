@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/26 15:59:52 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/26 16:52:08 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/26 19:06:50 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -51,15 +51,15 @@ def test_template_validation_and_oct_11_1991_preview():
     assert not validate_template("DMYY:Hm").is_valid
     assert not validate_template("YY.", is_folder=True).is_valid
 
-    # Preview uses October 11, 1991 08:00
+    # Preview uses October 11, 1991 10:45
     cfg = OrganizerConfig()
     folder, filename = render_preview(cfg.filename_template, cfg.folder_layers, tag="")
-    assert filename == "111019910800_IMG.jpeg"
+    assert filename == "111019911045_IMG.jpeg"
     assert folder.startswith("1991/") and folder.endswith("-1991/IMG")
 
     # Custom tag & non-exclusive TAGTYPE
     _, tagged_fn = render_preview("DMYYHm_TAGTYPE", cfg.folder_layers, tag="Birthday")
-    assert tagged_fn == "111019910800_BirthdayIMG.jpeg"
+    assert tagged_fn == "111019911045_BirthdayIMG.jpeg"
 
 
 def test_end_to_end_dates_collisions_uncharted_and_undo(tmp_path: Path):

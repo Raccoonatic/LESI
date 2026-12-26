@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/26 15:55:29 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/26 15:56:26 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/26 19:06:51 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -44,8 +44,8 @@ WINDOWS_RESERVED_NAMES: frozenset[str] = frozenset(
     | {f"LPT{i}" for i in range(1, 10)}
 )
 
-# Fixed preview date: Friday, October 11, 1991 at 08:00
-PREVIEW_DATETIME = datetime(1991, 10, 11, 8, 0)
+# Fixed preview date: Friday, October 11, 1991 at 10:45
+PREVIEW_DATETIME = datetime(1991, 10, 11, 10, 45)
 
 _LOCALE_INITIALIZED = False
 

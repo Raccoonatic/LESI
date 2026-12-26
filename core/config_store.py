@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/26 15:55:53 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/26 16:56:24 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/26 19:06:48 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -36,6 +36,7 @@ def save_config(config: OrganizerConfig, path: Path = DEFAULT_CONFIG_PATH) -> No
         "mode": config.mode.value,
         "extensions": config.extensions,
         "recursive": config.recursive,
+        "theme": config.theme,
     }
     path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
     logger.info("Saved LESI configuration to %s", path)
@@ -58,4 +59,5 @@ def load_config(path: Path = DEFAULT_CONFIG_PATH) -> OrganizerConfig:
         mode=OperationMode(data.get("mode", defaults.mode.value)),
         extensions=data.get("extensions", defaults.extensions),
         recursive=bool(data.get("recursive", defaults.recursive)),
+        theme=str(data.get("theme", defaults.theme)),
     )

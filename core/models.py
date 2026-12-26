@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/26 15:54:53 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/26 15:54:59 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/26 19:06:49 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -66,6 +66,7 @@ class OrganizerConfig:
         default_factory=lambda: list(DEFAULT_IMAGE_EXTENSIONS + DEFAULT_VIDEO_EXTENSIONS)
     )
     recursive: bool = False
+    theme: str = "midnight_slate"
 
 
 @dataclass
