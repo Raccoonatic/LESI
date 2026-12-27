@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/26 19:16:14 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/26 23:30:06 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/27 02:04:30 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -429,17 +429,17 @@ class AiutoButton(QPushButton):
         rect = QRectF(cx - grow_w / 2.0, cy - grow_h / 2.0, grow_w, grow_h)
         radius = 12.0
 
-        # Controlled electric-blue aura (not blinding)
+        # Bright aquamarine aura tying Aiuto directly into the FAQ palette
         if tc > 0.02:
-            for ex, alpha in ((6.0, 34), (3.5, 68), (1.5, 108)):
-                c = QColor(14, 165, 255, int(alpha * tc))
+            for ex, alpha in ((6.0, 36), (3.5, 74), (1.5, 118)):
+                c = QColor(20, 255, 201, int(alpha * tc))
                 painter.setPen(Qt.PenStyle.NoPen)
                 painter.setBrush(c)
                 painter.drawRoundedRect(rect.adjusted(-ex, -ex, ex, ex), radius + ex * 0.4, radius + ex * 0.4)
 
-        # Very desaturated dark brown/ochre almost blending into dark bg -> electric blue
-        c_top = _lerp_color(QColor("#382A22"), QColor("#1D8BFF"), tc)
-        c_bot = _lerp_color(QColor("#2A1F1B"), QColor("#0E5CD6"), tc)
+        # Desaturated dark brown/ochre at rest -> bright aquamarine on hover
+        c_top = _lerp_color(QColor("#223837"), QColor("#14F5C6"), tc)
+        c_bot = _lerp_color(QColor("#1B2A25"), QColor("#0EB89E"), tc)
 
         grad = QLinearGradient(rect.topLeft(), rect.bottomLeft())
         grad.setColorAt(0.0, c_top)
@@ -453,7 +453,7 @@ class AiutoButton(QPushButton):
         font.setPointSizeF(11.5 + 1.5 * tc)
         font.setWeight(QFont.Weight.DemiBold)
         painter.setFont(font)
-        painter.setPen(_lerp_color(QColor("#B59D86"), QColor("#F2FAFF"), tc))
+        painter.setPen(_lerp_color(QColor("#B59D86"), QColor("#061D1A"), tc))
         painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, "Aiuto")
 
 

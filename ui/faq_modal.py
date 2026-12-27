@@ -6,12 +6,13 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/26 21:13:00 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/27 01:23:40 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/27 02:05:45 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
 from __future__ import annotations
 
+import html
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -364,8 +365,8 @@ class FaqDialogCard(GlassCard):
         title_row = QHBoxLayout()
         faq_title = GlowingTitleLabel(
             "FAQ",
-            color=theme.text_primary,
-            glow_color=theme.accent_purple,
+            color="#A4E0D8",
+            glow_color="#0EF0BF",
             font_size=26,
             align_left=True,
         )
@@ -509,7 +510,89 @@ class FaqDialogCard(GlassCard):
             if article.is_html:
                 self._browser.setHtml(content)
             else:
-                self._browser.setMarkdown(content)
+                self._browser.setHtml(markdown_to_html(content))
         except Exception as exc:
             self._browser.setPlainText(f"Could not open {article.path.name}: {exc}")
         self._stack.setCurrentIndex(1)
+
+
+def _format_inline_md(text: str) -> str:
+    """Convert inline Markdown (images, links, code, bold, italic) to safe HTML."""
+    escaped = html.escape(text)
+    escaped = re.sub(
+        r"!\[([^\]]*)\]\(([^)]+)\)",
+        r'<div style="margin:10px 0;"><img src="\2" alt="\1" style="max-width:100%;"></div>',
+        escaped,
+    )
+    escaped = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", r'<a href="\2">\1</a>', escaped)
+    escaped = re.sub(r"`([^`]+)`", r"<code>\1</code>", escaped)
+    escaped = re.sub(r"\*\*([^*]+)\*\*", r"<b>\1</b>", escaped)
+    escaped = re.sub(r"\*([^*]+)\*", r"<i>\1</i>", escaped)
+    return escaped
+
+
+def markdown_to_html(md_text: str) -> str:
+    """Convert a docs/faq/*.md article into clean HTML for QTextBrowser."""
+    # Strip hidden HTML tag comments (e.g. <!-- tags: ... -->)
+    cleaned = _TAG_COMMENT_RE.sub("", md_text)
+
+    out: list[str] = []
+    in_ul = False
+    in_ol = False
+    in_quote = False
+
+    def close_blocks() -> None:
+        nonlocal in_ul, in_ol, in_quote
+        if in_ul:
+            out.append("</ul>")
+            in_ul = False
+        if in_ol:
+            out.append("</ol>")
+            in_ol = False
+        if in_quote:
+            out.append("</blockquote>")
+            in_quote = False
+
+    for raw_line in cleaned.splitlines():
+        line = raw_line.strip()
+        if not line:
+            close_blocks()
+            continue
+
+        if line.startswith("### "):
+            close_blocks()
+            out.append(f"<h3>{_format_inline_md(line[4:])}</h3>")
+        elif line.startswith("## "):
+            close_blocks()
+            out.append(f"<h2>{_format_inline_md(line[3:])}</h2>")
+        elif line.startswith("# "):
+            close_blocks()
+            out.append(f"<h1>{_format_inline_md(line[2:])}</h1>")
+        elif line.startswith(">"):
+            if in_ul or in_ol:
+                close_blocks()
+            if not in_quote:
+                out.append("<blockquote>")
+                in_quote = True
+            out.append(f"<p>{_format_inline_md(line.lstrip('>').strip())}</p>")
+        elif line.startswith("- ") or line.startswith("* "):
+            if in_ol or in_quote:
+                close_blocks()
+            if not in_ul:
+                out.append("<ul>")
+                in_ul = True
+            out.append(f"<li>{_format_inline_md(line[2:].strip())}</li>")
+        elif re.match(r"^\d+\.\s+", line):
+            if in_ul or in_quote:
+                close_blocks()
+            if not in_ol:
+                out.append("<ol>")
+                in_ol = True
+            item_text = re.sub(r"^\d+\.\s+", "", line)
+            out.append(f"<li>{_format_inline_md(item_text)}</li>")
+        else:
+            close_blocks()
+            out.append(f"<p>{_format_inline_md(line)}</p>")
+
+    close_blocks()
+    return "\n".join(out)

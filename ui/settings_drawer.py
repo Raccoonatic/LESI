@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/26 19:31:34 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/26 22:55:38 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/27 02:03:06 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -83,11 +83,11 @@ class SettingsDrawer(GlassCard):
         root.setContentsMargins(20, 14, 20, 16)
         root.setSpacing(10)
 
-        # Big, shiny, prevalent Settings header (larger than every card title)
+        # Big, shiny, prevalent Settings header in Starlight Lilac
         title = GlowingTitleLabel(
             "Settings",
-            color=theme.accent_gold,
-            glow_color=theme.accent_purple,
+            color="#DEC4FF",
+            glow_color="#BE96F4",
             font_size=28,
             align_left=True,
         )

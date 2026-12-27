@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/26 19:37:02 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/26 23:24:01 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/27 01:50:47 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -268,7 +268,7 @@ class LesiMainWindow(QMainWindow):
         action_row = QHBoxLayout()
         action_row.setSpacing(14)
 
-        self.undo_btn = MagicButton("↺  Undo Last Run", self.theme, variant="magenta", height=44)
+        self.undo_btn = MagicButton("↺ Undo ↺", self.theme, variant="magenta", height=44)
         self.undo_btn.setMinimumWidth(180)
         self.undo_btn.setToolTip("Cleanly revert the most recent run using its saved undo manifest.")
         self.undo_btn.clicked.connect(self._prompt_undo_last_run)
@@ -276,7 +276,7 @@ class LesiMainWindow(QMainWindow):
 
         action_row.addStretch(1)
 
-        self.go_btn = MagicButton("GO!  ✦", self.theme, variant="aquamarine", height=46)
+        self.go_btn = MagicButton("✦ GO! ✦", self.theme, variant="aquamarine", height=46)
         self.go_btn.setMinimumWidth(204)
         go_font = QFont(sans, 12)
         go_font.setWeight(QFont.Weight.Bold)

@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/26 19:07:12 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/27 01:23:42 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/27 02:02:29 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -123,12 +123,13 @@ MIDNIGHT_SLATE = ThemeSpec(
         rest_bg="#1D263A",
         rest_border="#1D263A",
         rest_text="#DCE5F4",
-        hover_bg="#2F4268",
-        hover_border="#2F4268",
-        hover_glow="#6895EB",
+        hover_bg="#26528B",
+        hover_border="#1141A0",
+        hover_glow="#68DEEB",
         hover_text="#FFFFFF",
     ),
 )
+
 
 THEMES: dict[str, ThemeSpec] = {
     MIDNIGHT_SLATE.id: MIDNIGHT_SLATE,

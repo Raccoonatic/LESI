@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/26 19:38:37 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/26 21:35:50 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/27 02:06:57 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -22,7 +22,7 @@ from core.drive_keys import (
     save_drive_key_fields,
 )
 from ui.assets import resource_path
-from ui.faq_modal import discover_faq_articles
+from ui.faq_modal import discover_faq_articles, markdown_to_html
 from ui.notifications import NotificationStore
 from ui.theme import get_theme, list_themes
 
@@ -61,7 +61,7 @@ def test_brand_assets_and_default_dark_theme_present() -> None:
     themes = list_themes()
     assert len(themes) >= 1
     default = get_theme("midnight_slate")
-    assert default.accent_gold == "#FFE100"
+    assert default.accent_gold == "#E8D5A3"
     assert default.btn_aquamarine.hover_bg != default.btn_aquamarine.rest_bg
     assert default.btn_magenta.hover_bg != default.btn_magenta.rest_bg
 
@@ -95,3 +95,10 @@ def test_faq_articles_discovered_from_docs_faq() -> None:
     assert len(articles) >= 4
     titles = [a.title.lower() for a in articles]
     assert any("google drive" in t for t in titles)
+
+    # Confirm the Google Drive article renders into real HTML (no raw tag comments)
+    drive_art = next(a for a in articles if "google drive" in a.title.lower())
+    rendered = markdown_to_html(drive_art.path.read_text(encoding="utf-8"))
+    assert "<h1>" in rendered
+    assert "Google Drive" in rendered
+    assert "<!-- tags:" not in rendered
