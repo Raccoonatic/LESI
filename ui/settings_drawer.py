@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/27 20:28:21 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/27 20:28:26 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/27 20:48:01 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -16,7 +16,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Optional
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QComboBox,
@@ -30,6 +30,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from core.logger import get_logger
 from core.models import FolderLayer, OrganizerConfig
 from core.template_engine import (
     WINDOWS_FORBIDDEN_CHARS,
@@ -50,13 +51,11 @@ from ui.widgets import (
     RedFlameIndicator,
 )
 
-TOKEN_TOOLTIP = (
-    "Allowed tokens only (longest-match-first):\n"
-    "YY (1991) • Y (91) • MMM (October) • MM (Oct) • M (10) • D (11)\n"
-    "DDD (Friday) • DD (Fri) • H (10) • m (45)\n"
-    "TAG (custom text or IMG/VID) • TYPE (always IMG or VID)\n\n"
-    "Cross-OS punctuation (- _ . ( ) [ ] spaces) is allowed. No stray letters or numbers."
-)
+logger = get_logger(__name__)
+
+NAMING_HEAD_TOOLTIP = "Customize file and folder naming. More info in the FAQ."
+FILENAME_TOOLTIP = "Edit the filename template. More info in the FAQ."
+FOLDER_LAYER_TOOLTIP = "Edit the folder's name. More info in the FAQ."
 
 UNCHARTED_TOOLTIP = (
     "Uncharted Folder:\n"
@@ -154,7 +153,7 @@ class SettingsDrawer(GlassCard):
         t_lay.setSpacing(10)
 
         t_head = self._section_heading("NAMING & FOLDERS", serif, theme.accent_gold)
-        t_head.setToolTip(TOKEN_TOOLTIP)
+        t_head.setToolTip(NAMING_HEAD_TOOLTIP)
         t_lay.addWidget(t_head)
 
         # Filename Template label + subtle red flame on its right side
@@ -170,7 +169,7 @@ class SettingsDrawer(GlassCard):
         t_lay.addLayout(fn_hdr)
 
         self.filename_edit = QLineEdit(config.filename_template)
-        self.filename_edit.setToolTip(TOKEN_TOOLTIP)
+        self.filename_edit.setToolTip(FILENAME_TOOLTIP)
         self.filename_edit.textChanged.connect(self._refresh_validation_and_preview)
         t_lay.addWidget(self.filename_edit)
 
@@ -316,6 +315,11 @@ class SettingsDrawer(GlassCard):
         self._saved_feedback.hide()
         f_col.addWidget(self._saved_feedback)
 
+        self._feedback_timer = QTimer(self)
+        self._feedback_timer.setSingleShot(True)
+        self._feedback_timer.setInterval(3000)
+        self._feedback_timer.timeout.connect(self._saved_feedback.hide)
+
         footer = QHBoxLayout()
         footer.setContentsMargins(0, 0, 0, 0)
         footer.setSpacing(8)
@@ -382,7 +386,7 @@ class SettingsDrawer(GlassCard):
         row.addWidget(cb)
 
         edit = QLineEdit(layer.template)
-        edit.setToolTip(TOKEN_TOOLTIP)
+        edit.setToolTip(FOLDER_LAYER_TOOLTIP)
         edit.textChanged.connect(self._refresh_validation_and_preview)
         row.addWidget(edit, stretch=1)
 
@@ -511,9 +515,20 @@ class SettingsDrawer(GlassCard):
         for layer in defaults.folder_layers:
             self._add_layer_row(layer)
 
-        self._saved_feedback.setText("Defaults restored — click Apply to save.")
-        self._saved_feedback.show()
+        self._show_transient_feedback("Defaults restored — click Apply to save.")
+        self.driveNotice.emit(
+            "Defaults Restored",
+            "Default naming settings loaded (click Apply to save).",
+            "info",
+        )
         self._refresh_validation_and_preview()
+
+    def _show_transient_feedback(self, message: str) -> None:
+        """Display a brief inline notice that disappears automatically after 3 seconds and logs to lesi.log."""
+        self._saved_feedback.setText(message)
+        self._saved_feedback.show()
+        self._feedback_timer.start(3000)
+        logger.info("Settings notice: %s", message)
 
     def build_config_snapshot(self, base: OrganizerConfig) -> OrganizerConfig:
         uncharted = sanitize_filename(self.uncharted_edit.text()) or "uncharted"
@@ -535,8 +550,7 @@ class SettingsDrawer(GlassCard):
         updated = self.build_config_snapshot(self._config)
         self._config = updated
         self.settingsSaved.emit(updated)
-        self._saved_feedback.setText("✦ Applied & saved to ~/.lesi/settings.json")
-        self._saved_feedback.show()
+        self._show_transient_feedback("✦ Applied & saved to ~/.lesi/settings.json")
 
     def set_update_state(
         self,

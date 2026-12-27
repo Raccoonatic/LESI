@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/26 19:37:02 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/27 01:50:47 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/27 20:49:17 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -466,6 +466,13 @@ class LesiMainWindow(QMainWindow):
         *,
         kind: str = "info",
     ) -> None:
+        if kind == "error":
+            logger.error("[%s] %s — %s", title, short_text, full_text)
+        elif kind == "warning":
+            logger.warning("[%s] %s — %s", title, short_text, full_text)
+        else:
+            logger.info("[%s] %s — %s", title, short_text, full_text)
+
         self.notifications_store.add(title, short_text, full_text, kind=kind)  # type: ignore[arg-type]
         if self._notif_open:
             self.notifications_store.mark_all_read()
@@ -598,7 +605,10 @@ class LesiMainWindow(QMainWindow):
     def _on_verify_done(self, is_dest: bool, ok: bool, message: str) -> None:
         field = self.dest_field if is_dest else self.source_field
         field.finish_verify_animation(ok, message)
-        if not ok:
+        if ok:
+            side = "Destination" if is_dest else "Source"
+            logger.info("%s verified: %s (%s)", side, field.text(), message)
+        else:
             side = "Destination" if is_dest else "Source"
             self._push_notification(
                 f"{side} Access Error",

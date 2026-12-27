@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/26 19:16:14 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/27 20:27:41 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/27 20:43:42 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -372,7 +372,7 @@ class AiutoButton(QPushButton):
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFixedSize(142, 58)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
-        self.setToolTip("Open the LESI FAQ & Google Drive setup guides")
+        self.setToolTip("Open the LESI FAQ")
 
         _, sans, _ = get_font_families()
         self._sans = sans
@@ -439,8 +439,8 @@ class AiutoButton(QPushButton):
                 painter.drawRoundedRect(rect.adjusted(-ex, -ex, ex, ex), radius + ex * 0.4, radius + ex * 0.4)
 
         # Desaturated dark brown/ochre at rest -> bright aquamarine on hover
-        c_top = _lerp_color(QColor("#223837"), QColor("#14F5C6"), tc)
-        c_bot = _lerp_color(QColor("#1B2A25"), QColor("#0EB89E"), tc)
+        c_top = _lerp_color(QColor("#1D263A"), QColor("#14F5C6"), tc)
+        c_bot = _lerp_color(QColor("#1D263A"), QColor("#0EB89E"), tc)
 
         grad = QLinearGradient(rect.topLeft(), rect.bottomLeft())
         grad.setColorAt(0.0, c_top)
@@ -454,7 +454,7 @@ class AiutoButton(QPushButton):
         font.setPointSizeF(11.5 + 1.5 * tc)
         font.setWeight(QFont.Weight.DemiBold)
         painter.setFont(font)
-        painter.setPen(_lerp_color(QColor("#B59D86"), QColor("#061D1A"), tc))
+        painter.setPen(_lerp_color(QColor("#FFFFFF"), QColor("#1D263A"), tc))
         painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, "Aiuto")
 
 
