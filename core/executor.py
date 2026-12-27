@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/26 15:59:12 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/26 17:03:15 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/27 22:28:50 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import tempfile
+import threading
 from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
@@ -46,6 +47,7 @@ def execute_plan(
     allow_no_trash_backup: bool = False,
     manifest_dir: Path = DEFAULT_MANIFEST_DIR,
     progress_cb: Optional[Callable[[int, int, str], None]] = None,
+    cancel_event: Optional[threading.Event] = None,
 ) -> tuple[RunManifest, Path]:
     if not plan.space_check.dest_has_space:
         req_gb = plan.space_check.required_dest_bytes / 1e9
@@ -86,6 +88,8 @@ def execute_plan(
     created_folders_set: list[str] = []
 
     for idx, op in enumerate(plan.operations, start=1):
+        if cancel_event is not None and cancel_event.is_set():
+            break
         if progress_cb:
             progress_cb(idx, total, op.dest_rel_path)
 

@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/26 19:34:44 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/27 20:57:33 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/27 22:47:13 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -62,6 +62,13 @@ class BlurModalOverlay(QWidget):
         self.raise_()
         card.setFocus()
 
+    def present_blocker(self) -> None:
+        """Show a translucent blocking scrim with no centered card (locks app during background runs)."""
+        self.clear_modal()
+        self.show()
+        self.raise_()
+        self.setFocus()
+
     def clear_modal(self) -> None:
         if self._card is not None:
             self._layout.removeWidget(self._card)
@@ -75,6 +82,10 @@ class BlurModalOverlay(QWidget):
 
     def mousePressEvent(self, event) -> None:  # type: ignore[override]
         # Swallow all clicks outside the popup — user MUST interact with the popup
+        event.accept()
+
+    def keyPressEvent(self, event) -> None:  # type: ignore[override]
+        # Swallow keyboard input while blocked so shortcuts/Enter cannot trigger buttons behind blur
         event.accept()
 
 
@@ -221,7 +232,7 @@ class PreFlightDialogCard(GlassCard):
 
     def __init__(self, theme: ThemeSpec, plan: ExecutionPlan, parent: Optional[QWidget] = None) -> None:
         super().__init__(theme, radius=18, strong=True, border_override=theme.accent_ochre, parent=parent)
-        self.setFixedWidth(530)
+        self.setFixedWidth(590)
 
         serif, _, mono = get_font_families()
         lay = QVBoxLayout(self)
@@ -298,15 +309,16 @@ class PreFlightDialogCard(GlassCard):
             w_lay.setSpacing(6)
 
             w_title = QLabel("⚠  TRASH CAPACITY WARNING")
-            w_title.setStyleSheet(f"color: {theme.status_warn}; font-weight: 700; font-size: 11px; background: transparent;")
+            w_title.setStyleSheet(f"color: {theme.status_warn}; font-weight: 700; font-size: 13px; background: transparent;")
             w_lay.addWidget(w_title)
 
             w_msg = QLabel(sc.trash_warning or "Source Trash cannot hold all moved originals.")
             w_msg.setWordWrap(True)
-            w_msg.setStyleSheet(f"color: {theme.text_secondary}; font-size: 11px; background: transparent;")
+            w_msg.setStyleSheet(f"color: {theme.text_secondary}; font-size: 13px; background: transparent;")
             w_lay.addWidget(w_msg)
 
             self._trash_cb = QCheckBox("Yes, proceed knowing originals will not have a Trash backup.")
+            self._trash_cb.setStyleSheet(f"color: {theme.text_primary}; font-size: 13px; background: transparent;")
             self._trash_cb.stateChanged.connect(self._sync_go_btn)
             w_lay.addWidget(self._trash_cb)
             lay.addWidget(warn_box)
@@ -338,11 +350,11 @@ class PreFlightDialogCard(GlassCard):
     ) -> None:
         r = QHBoxLayout()
         kl = QLabel(key)
-        kl.setStyleSheet(f"color: {theme.text_muted}; font-size: 11px; background: transparent;")
+        kl.setStyleSheet(f"color: {theme.text_secondary}; font-size: 14px; background: transparent;")
         vl = QLabel(val)
         color = val_color or theme.text_primary
         vl.setStyleSheet(
-            f"color: {color}; font-family: '{mono}'; font-size: 11px; font-weight: 700; background: transparent;"
+            f"color: {color}; font-family: '{mono}'; font-size: 14px; font-weight: 700; background: transparent;"
         )
         r.addWidget(kl)
         r.addStretch(1)

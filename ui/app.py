@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/26 19:37:02 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/27 21:00:27 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/27 22:47:16 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -98,7 +98,9 @@ class _WorkerBridge(QObject):
     preflightReady = Signal(object, object, object)  # plan, src_p, dst_p
     preflightFailed = Signal(str)
     execProgress = Signal(int, int, str)
+    execStatus = Signal(str, str)                    # title, detail
     execFinished = Signal(object, object)            # manifest, manifest_path
+    execCancelled = Signal(object, int, object)      # manifest_path, reverted, errors
     execFailed = Signal(str, str)                    # heading, message
     undoFinished = Signal(object, int, object)       # manifest_path, reverted, errors
     undoFailed = Signal(str)
@@ -122,6 +124,7 @@ class LesiMainWindow(QMainWindow):
         self._settings_open = False
         self._notif_open = False
         self._progress_win: Optional[FloatingProgressWindow] = None
+        self._cancel_event: Optional[threading.Event] = None
 
         self.setWindowTitle("Local & External Storage Indexer")
         self.setWindowIcon(self.assets.get_window_icon())
@@ -489,6 +492,11 @@ class LesiMainWindow(QMainWindow):
         self._blur_effect.setBlurRadius(12.0)
         self._modal_overlay.present(card, fill=fill)
 
+    def _lock_stage_for_progress(self) -> None:
+        """Keep the main app blurred and completely blocked while a floating progress run is active."""
+        self._blur_effect.setBlurRadius(12.0)
+        self._modal_overlay.present_blocker()
+
     def _close_blocking_modal(self) -> None:
         self._modal_overlay.clear_modal()
         self._blur_effect.setBlurRadius(0.0)
@@ -748,10 +756,14 @@ class LesiMainWindow(QMainWindow):
         dst_p: object,
         allow_no_trash: bool,
     ) -> None:
-        self._close_blocking_modal()
+        self._lock_stage_for_progress()
         self._set_busy(True)
 
-        self._progress_win = FloatingProgressWindow(self.theme, "Organizing Media…")
+        cancel_event = threading.Event()
+        self._cancel_event = cancel_event
+
+        self._progress_win = FloatingProgressWindow(self.theme, "Organizing Media…", cancellable=True)
+        self._progress_win.cancelRequested.connect(cancel_event.set)
         self._progress_win.move(self.x() + 60, self.y() + 60)
         self._progress_win.show()
 
@@ -764,7 +776,20 @@ class LesiMainWindow(QMainWindow):
                     allow_no_trash_backup=allow_no_trash,
                     manifest_dir=DEFAULT_MANIFEST_DIR,
                     progress_cb=lambda c, t, p: self._bridge.execProgress.emit(c, t, p),
+                    cancel_event=cancel_event,
                 )
+                if cancel_event.is_set():
+                    self._bridge.execStatus.emit(
+                        "Cancelling & Reverting…",
+                        "Safely undoing files processed so far…",
+                    )
+                    reverted, errors = undo_manifest(
+                        manifest_path,
+                        src_p,  # type: ignore[arg-type]
+                        dst_p,  # type: ignore[arg-type]
+                    )
+                    self._bridge.execCancelled.emit(manifest_path, reverted, errors)
+                    return
                 self._bridge.execFinished.emit(manifest, manifest_path)
             except InsufficientDestinationSpaceError as exc:
                 self._bridge.execFailed.emit("Insufficient Destination Space", str(exc))
@@ -778,10 +803,40 @@ class LesiMainWindow(QMainWindow):
         if self._progress_win is not None:
             self._progress_win.update_progress(current, total, rel_path)
 
+    def _on_exec_status(self, title: str, detail: str) -> None:
+        if self._progress_win is not None:
+            self._progress_win.set_status(title, detail)
+
     def _close_progress_win(self) -> None:
         if self._progress_win is not None:
             self._progress_win.close()
             self._progress_win = None
+        self._cancel_event = None
+        self._close_blocking_modal()
+
+    def _on_exec_cancelled(self, manifest_path: Path, reverted: int, errors: list[str]) -> None:
+        self._close_progress_win()
+        self._set_busy(False)
+        if errors:
+            detail = "\n".join(f"• {e}" for e in errors)
+            self._push_notification(
+                "Cancel Rollback Errors",
+                f"Cancelled run; reverted {reverted} file(s) with {len(errors)} error(s).",
+                f"Reverted: {reverted}\n\nErrors:\n{detail}",
+                kind="error",
+            )
+            self._show_error_modal("Cancel Rollback Errors", detail[:420], show_log_hint=True)
+        else:
+            try:
+                manifest_path.rename(manifest_path.with_suffix(".cancelled.json"))
+            except OSError:
+                pass
+            self._push_notification(
+                "Transfer Cancelled",
+                f"Cancelled safely and reverted {reverted} file(s).",
+                f"Stopped transfer on request, reverted {reverted} already-processed file(s), and cleaned up any empty folders created.",
+                kind="warning",
+            )
 
     def _on_exec_finished(self, manifest: RunManifest, manifest_path: Path) -> None:
         self._close_progress_win()
@@ -867,10 +922,10 @@ class LesiMainWindow(QMainWindow):
         self._show_blocking_modal(card)
 
     def _run_undo(self, manifest_path: Path, raw: dict) -> None:
-        self._close_blocking_modal()
+        self._lock_stage_for_progress()
         self._set_busy(True)
 
-        self._progress_win = FloatingProgressWindow(self.theme, "Reverting Last Run…")
+        self._progress_win = FloatingProgressWindow(self.theme, "Reverting Last Run…", cancellable=False)
         self._progress_win.bar.set_progress(0.45)
         self._progress_win.move(self.x() + 60, self.y() + 60)
         self._progress_win.show()
@@ -1021,7 +1076,9 @@ class LesiMainWindow(QMainWindow):
         self._bridge.preflightReady.connect(self._on_preflight_ready)
         self._bridge.preflightFailed.connect(self._on_preflight_failed)
         self._bridge.execProgress.connect(self._on_exec_progress)
+        self._bridge.execStatus.connect(self._on_exec_status)
         self._bridge.execFinished.connect(self._on_exec_finished)
+        self._bridge.execCancelled.connect(self._on_exec_cancelled)
         self._bridge.execFailed.connect(self._on_exec_failed)
         self._bridge.undoFinished.connect(self._on_undo_finished)
         self._bridge.undoFailed.connect(self._on_undo_failed)

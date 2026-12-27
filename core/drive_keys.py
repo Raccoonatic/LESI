@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/26 20:52:22 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/26 20:52:40 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/27 21:48:48 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -175,7 +175,7 @@ def inspect_amulet_state(
         return AmuletStatus(
             state="error",
             title="Keys Saved — Sign-In Required",
-            detail="Click 'Awaken / Test Drive' to sign in with Google in your browser.",
+            detail="Click 'Awaken' to sign in with Google in your browser.",
         )
 
     try:
@@ -191,13 +191,13 @@ def inspect_amulet_state(
         return AmuletStatus(
             state="error",
             title="Session Expired",
-            detail="Your Google Drive session expired. Click 'Awaken / Test Drive' to sign in again.",
+            detail="Your Google Drive session expired. Click 'Awaken' to sign in again.",
         )
     except Exception as exc:
         return AmuletStatus(
             state="error",
             title="Corrupt Session Token",
-            detail=f"Could not read token.json ({exc}). Click 'Awaken / Test Drive' to refresh.",
+            detail=f"Could not read token.json ({exc}). Click 'Awaken' to refresh.",
         )
 
 

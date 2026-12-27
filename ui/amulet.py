@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/26 21:11:51 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/26 22:54:46 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/27 21:48:35 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -245,7 +245,7 @@ class DriveAmuletSection(GlassCard):
         row1.addWidget(clear_btn)
         lay.addLayout(row1)
 
-        self.test_btn = MagicButton("Awaken / Test Drive", theme, variant="aquamarine", height=38)
+        self.test_btn = MagicButton("Awaken", theme, variant="aquamarine", height=38)
         self.test_btn.setToolTip("Signs in with Google (if needed) and verifies that Drive works")
         self.test_btn.clicked.connect(self._on_test_clicked)
         lay.addWidget(self.test_btn)

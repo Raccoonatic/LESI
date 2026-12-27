@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/26 19:16:14 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/27 20:56:03 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/27 22:53:32 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -85,8 +85,32 @@ class GlassCard(QFrame):
         self._strong = strong
         self._purple_tint = purple_tint
         self._border_override = border_override
+        self._hover_t = 0.0
         self.setFrameShape(QFrame.Shape.NoFrame)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+
+        self._hover_anim = QVariantAnimation(self)
+        self._hover_anim.setDuration(180)
+        self._hover_anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self._hover_anim.valueChanged.connect(self._on_hover_val)
+
+    def _on_hover_val(self, val: float) -> None:
+        self._hover_t = float(val)
+        self.update()
+
+    def enterEvent(self, event) -> None:  # type: ignore[override]
+        self._hover_anim.stop()
+        self._hover_anim.setStartValue(self._hover_t)
+        self._hover_anim.setEndValue(1.0)
+        self._hover_anim.start()
+        super().enterEvent(event)
+
+    def leaveEvent(self, event) -> None:  # type: ignore[override]
+        self._hover_anim.stop()
+        self._hover_anim.setStartValue(self._hover_t)
+        self._hover_anim.setEndValue(0.0)
+        self._hover_anim.start()
+        super().leaveEvent(event)
 
     def set_theme(self, theme: ThemeSpec) -> None:
         self._theme = theme
@@ -130,15 +154,22 @@ class GlassCard(QFrame):
             painter.fillRect(rect, neb)
             painter.restore()
 
+        t = self._hover_t
         if self._border_override:
-            border_color = QColor(self._border_override)
-            border_width = 1.6
+            rest_c = QColor(self._border_override)
+            hover_c = QColor(rest_c).lighter(132)
+            hover_c.setAlpha(245)
+            border_width = 1.6 + 0.5 * t
         elif self._purple_tint:
-            border_color = QColor(176, 130, 238, 68)
-            border_width = 1.0
+            rest_c = QColor(176, 130, 238, 68)
+            hover_c = QColor(214, 148, 255, 190)
+            border_width = 1.0 + 0.6 * t
         else:
-            border_color = QColor(135, 154, 194, 58)
-            border_width = 1.0
+            rest_c = QColor(135, 154, 194, 58)
+            hover_c = QColor(140, 186, 255, 175)
+            border_width = 1.0 + 0.6 * t
+
+        border_color = _lerp_color(rest_c, hover_c, t)
         painter.setPen(QPen(border_color, border_width))
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawPath(path)
@@ -151,7 +182,7 @@ class GlowingTitleLabel(QWidget):
         self,
         text: str,
         *,
-        color: str = "#FFE100",
+        color: str = "#F9F1B1",
         glow_color: str = "#C04DFF",
         font_size: int = 26,
         align_left: bool = True,
@@ -1040,7 +1071,13 @@ class MagicPathField(QWidget):
         self._verified_ok: Optional[bool] = None
         self._angle = 0.0
         self._fill_progress = 0.0
+        self._hover_t = 0.0
         self.setToolTip(tooltip_text)
+
+        self._hover_anim = QVariantAnimation(self)
+        self._hover_anim.setDuration(180)
+        self._hover_anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self._hover_anim.valueChanged.connect(self._on_hover_val)
 
         self._swirl_timer = QTimer(self)
         self._swirl_timer.setInterval(24)
@@ -1135,6 +1172,24 @@ class MagicPathField(QWidget):
             self._badge_lbl.setText("")
         self.update()
 
+    def _on_hover_val(self, val: float) -> None:
+        self._hover_t = float(val)
+        self.update()
+
+    def enterEvent(self, event) -> None:  # type: ignore[override]
+        self._hover_anim.stop()
+        self._hover_anim.setStartValue(self._hover_t)
+        self._hover_anim.setEndValue(1.0)
+        self._hover_anim.start()
+        super().enterEvent(event)
+
+    def leaveEvent(self, event) -> None:  # type: ignore[override]
+        self._hover_anim.stop()
+        self._hover_anim.setStartValue(self._hover_t)
+        self._hover_anim.setEndValue(0.0)
+        self._hover_anim.start()
+        super().leaveEvent(event)
+
     def _tick_swirl(self) -> None:
         self._angle = (self._angle + 8.5) % 360.0
         self._fill_progress = min(1.0, self._fill_progress + 0.035)
@@ -1178,12 +1233,13 @@ class MagicPathField(QWidget):
             painter.drawPath(path)
             return
 
+        t = self._hover_t
         if self._verified_ok is True:
-            pen_color = QColor(16, 185, 129, 165)
-            width = 1.5
+            pen_color = _lerp_color(QColor(16, 185, 129, 165), QColor(52, 238, 178, 240), t)
+            width = 1.5 + 0.5 * t
         else:
-            pen_color = QColor(135, 154, 194, 58)
-            width = 1.0
+            pen_color = _lerp_color(QColor(135, 154, 194, 58), QColor(140, 186, 255, 175), t)
+            width = 1.0 + 0.6 * t
 
         painter.setPen(QPen(pen_color, width))
         painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -1553,9 +1609,9 @@ class _SmoothScrollFilter(QObject):
             angle_y = event.angleDelta().y()  # type: ignore[attr-defined]
 
             if pixel_y != 0:
-                delta_px = float(pixel_y) * 1.15
+                delta_px = float(pixel_y) * 1.75
             elif angle_y != 0:
-                delta_px = float(angle_y) * 0.75  # ~90 px smooth glide per mouse notch
+                delta_px = float(angle_y) * 1.15  # ~138 px smooth glide per mouse notch (+50%)
             else:
                 return False
 
@@ -1580,7 +1636,7 @@ class _SmoothScrollFilter(QObject):
             bar.setValue(int(round(self._target)))
             self._timer.stop()
             return
-        self._current += diff * 0.22
+        self._current += diff * 0.25
         bar.setValue(int(round(self._current)))
 
 
