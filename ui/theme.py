@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/26 19:07:12 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/27 02:02:29 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/27 20:14:13 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -79,7 +79,7 @@ MIDNIGHT_SLATE = ThemeSpec(
     glass_bg_strong="rgba(24, 21, 44, 232)",
     glass_border="rgba(145, 150, 195, 58)",
     glass_border_hover="rgba(186, 128, 255, 150)",
-    input_bg="rgba(12, 16, 26, 185)",
+    input_bg="rgba(8, 12, 24, 222)",
     text_primary="#F2F5FA",
     text_secondary="#C9D3E6",
     text_muted="#95A2BD",

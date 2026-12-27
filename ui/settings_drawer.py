@@ -5,8 +5,8 @@
 #                                                   ▒▒▒░░▒▒░▓░░▓░▒▒░░▒▒▒       #
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
-#    Created: 2026/12/26 19:31:34 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/27 20:02:22 by Mapache            ▒ ░██  ██░ ▒           #
+#    Created: 2026/12/27 20:28:21 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
+#    Updated: 2026/12/27 20:28:26 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -31,7 +31,12 @@ from PySide6.QtWidgets import (
 )
 
 from core.models import FolderLayer, OrganizerConfig
-from core.template_engine import sanitize_filename, validate_template
+from core.template_engine import (
+    WINDOWS_FORBIDDEN_CHARS,
+    WINDOWS_RESERVED_NAMES,
+    sanitize_filename,
+    validate_template,
+)
 from ui.amulet import DriveAmuletSection
 from ui.assets import build_preview_lines
 from ui.theme import ThemeSpec, get_font_families, list_themes
@@ -42,6 +47,7 @@ from ui.widgets import (
     GlassCard,
     GlowingTitleLabel,
     MagicButton,
+    RedFlameIndicator,
 )
 
 TOKEN_TOOLTIP = (
@@ -58,13 +64,36 @@ UNCHARTED_TOOLTIP = (
     "are safely copied untouched into this subfolder so nothing is ever lost."
 )
 
+_ERROR_INPUT_STYLE = "QLineEdit { border: 1.5px solid #EF4444; }"
+
+
+def _validate_tag_input(raw_tag: str) -> Optional[str]:
+    """Return an error string if the user typed Windows-illegal characters or reserved names in Tag."""
+    if not raw_tag:
+        return None
+    bad_chars = tuple(
+        dict.fromkeys(
+            ch for ch in raw_tag if ch in WINDOWS_FORBIDDEN_CHARS or ord(ch) < 32 or ord(ch) == 127
+        )
+    )
+    if bad_chars:
+        shown = ", ".join(repr(c) for c in bad_chars)
+        return (
+            f"Invalid character(s) in Tag: {shown}.\n"
+            r'Windows does not allow \ / : * ? " < > | in filenames.'
+        )
+    stripped = raw_tag.strip(" .")
+    if stripped.upper() in WINDOWS_RESERVED_NAMES:
+        return f"'{stripped}' is a reserved Windows filename and cannot be used as a Tag."
+    return None
+
 
 @dataclass
 class _LayerRow:
     container: QWidget
     enabled_cb: BlueFireCheckBox
     edit: QLineEdit
-    err_lbl: QLabel
+    flame: RedFlameIndicator
 
 
 class SettingsDrawer(GlassCard):
@@ -87,20 +116,10 @@ class SettingsDrawer(GlassCard):
         serif, _, mono = get_font_families()
 
         root = QVBoxLayout(self)
-        root.setContentsMargins(20, 14, 20, 14)
-        root.setSpacing(8)
+        root.setContentsMargins(18, 12, 18, 12)
+        root.setSpacing(0)
 
-        # Big, shiny, floating Settings title (no box behind it)
-        title = GlowingTitleLabel(
-            "Settings",
-            color="#DEC4FF",
-            glow_color="#BE96F4",
-            font_size=28,
-            align_left=True,
-        )
-        root.addWidget(title)
-
-        # Fully transparent scroll area so there is zero box seam around header or footer
+        # Full-height transparent scroll area — cards scroll seamlessly behind floating footer buttons
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.Shape.NoFrame)
@@ -112,12 +131,23 @@ class SettingsDrawer(GlassCard):
         body.setAutoFillBackground(False)
         body.setStyleSheet("background: transparent;")
         lay = QVBoxLayout(body)
-        lay.setContentsMargins(2, 4, 8, 8)
+        # Settings title scrolls with cards (small top margin); generous bottom margin clears floating buttons
+        lay.setContentsMargins(2, 2, 8, 86)
         lay.setSpacing(14)
         scroll.setWidget(body)
         root.addWidget(scroll, stretch=1)
 
-        # --- 1. Naming & Folders (Single Live Preview + Filename Template + TAG + Layers + Uncharted Eye) ---
+        # Settings header inside the scroll body so it moves up & away when scrolling down
+        title = GlowingTitleLabel(
+            "Settings",
+            color="#DEC4FF",
+            glow_color="#BE96F4",
+            font_size=28,
+            align_left=True,
+        )
+        lay.addWidget(title)
+
+        # --- 1. Naming & Folders (Filename Template + Tag + Borderless Preview + Layers + Uncharted Eye) ---
         tpl_card = GlassCard(theme, radius=14, strong=False)
         t_lay = QVBoxLayout(tpl_card)
         t_lay.setContentsMargins(16, 14, 16, 14)
@@ -127,43 +157,50 @@ class SettingsDrawer(GlassCard):
         t_head.setToolTip(TOKEN_TOOLTIP)
         t_lay.addWidget(t_head)
 
-        # Single full-width live preview (defaults to IMG; anchored to Oct 11, 1991 10:45)
-        self._preview_lbl = QLabel("")
-        self._preview_lbl.setWordWrap(True)
-        self._preview_lbl.setToolTip("Live example using Friday, October 11, 1991 at 10:45 (defaults to IMG).")
-        self._preview_lbl.setStyleSheet(
-            f"font-family: '{mono}'; font-size: 13px; font-weight: 700; "
-            f"color: {theme.accent_ochre}; background-color: rgba(12, 16, 28, 145); "
-            "border-radius: 9px; padding: 9px 12px;"
-        )
-        t_lay.addWidget(self._preview_lbl)
-
-        # Filename Template
+        # Filename Template label + subtle red flame on its right side
+        fn_hdr = QHBoxLayout()
+        fn_hdr.setContentsMargins(0, 0, 0, 0)
+        fn_hdr.setSpacing(6)
         fn_lbl = QLabel("Filename Template")
         fn_lbl.setStyleSheet(f"color: {theme.text_secondary}; font-size: 13px; background: transparent;")
-        t_lay.addWidget(fn_lbl)
+        fn_hdr.addWidget(fn_lbl)
+        self._filename_flame = RedFlameIndicator()
+        fn_hdr.addWidget(self._filename_flame)
+        fn_hdr.addStretch(1)
+        t_lay.addLayout(fn_hdr)
 
         self.filename_edit = QLineEdit(config.filename_template)
         self.filename_edit.setToolTip(TOKEN_TOOLTIP)
         self.filename_edit.textChanged.connect(self._refresh_validation_and_preview)
         t_lay.addWidget(self.filename_edit)
 
-        self._filename_err_lbl = QLabel("")
-        self._filename_err_lbl.setWordWrap(True)
-        self._filename_err_lbl.setStyleSheet(f"color: {theme.status_error}; font-size: 12px; background: transparent;")
-        self._filename_err_lbl.hide()
-        t_lay.addWidget(self._filename_err_lbl)
-
-        # TAG right below Filename Template
+        # Tag label + subtle red flame on its right side
+        tag_hdr = QHBoxLayout()
+        tag_hdr.setContentsMargins(0, 0, 0, 0)
+        tag_hdr.setSpacing(6)
         tag_lbl = QLabel("Tag")
         tag_lbl.setStyleSheet(f"color: {theme.text_secondary}; font-size: 13px; background: transparent;")
-        t_lay.addWidget(tag_lbl)
+        tag_hdr.addWidget(tag_lbl)
+        self._tag_flame = RedFlameIndicator()
+        tag_hdr.addWidget(self._tag_flame)
+        tag_hdr.addStretch(1)
+        t_lay.addLayout(tag_hdr)
 
         self.tag_edit = QLineEdit(config.tag)
         self.tag_edit.setPlaceholderText("Optional tag (blank defaults to IMG / VID)")
-        self.tag_edit.setToolTip("Custom word inserted wherever TAG appears. Unsafe Windows characters are stripped automatically.")
+        self.tag_edit.setToolTip("Custom word inserted wherever TAG appears. Leave blank to default to IMG or VID.")
         self.tag_edit.textChanged.connect(self._refresh_validation_and_preview)
         t_lay.addWidget(self.tag_edit)
+
+        # Borderless preview matching the panel color directly below Tag
+        self._preview_lbl = QLabel("")
+        self._preview_lbl.setWordWrap(True)
+        self._preview_lbl.setToolTip("Live example using Friday, October 11, 1991 at 10:45 (defaults to IMG).")
+        self._preview_lbl.setStyleSheet(
+            f"font-family: '{mono}'; font-size: 13px; font-weight: 700; "
+            f"color: {theme.accent_ochre}; background: transparent; border: none; padding: 4px 2px;"
+        )
+        t_lay.addWidget(self._preview_lbl)
 
         # Folder Layers with Blue-Fire checkboxes
         layer_hdr = QHBoxLayout()
@@ -186,7 +223,7 @@ class SettingsDrawer(GlassCard):
         for layer in config.folder_layers:
             self._add_layer_row(layer)
 
-        # Uncharted field with blinking yellow eye triangle instead of text label
+        # Uncharted field with blinking yellow eye triangle
         unch_row = QHBoxLayout()
         unch_row.setSpacing(8)
 
@@ -265,15 +302,22 @@ class SettingsDrawer(GlassCard):
         lay.addLayout(side_row)
         lay.addStretch(1)
 
-        # --- 4. Floating Feedback & Action Buttons (No box behind them!) ---
+        # --- 4. Floating Bottom Buttons (Zero box behind them) ---
+        self._footer_overlay = QWidget(self)
+        self._footer_overlay.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        self._footer_overlay.setStyleSheet("background: transparent; border: none;")
+        f_col = QVBoxLayout(self._footer_overlay)
+        f_col.setContentsMargins(0, 0, 0, 0)
+        f_col.setSpacing(2)
+
         self._saved_feedback = QLabel("")
         self._saved_feedback.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._saved_feedback.setStyleSheet(f"color: {theme.status_safe}; font-size: 13px; background: transparent;")
         self._saved_feedback.hide()
-        root.addWidget(self._saved_feedback)
+        f_col.addWidget(self._saved_feedback)
 
         footer = QHBoxLayout()
-        footer.setContentsMargins(0, 2, 0, 0)
+        footer.setContentsMargins(0, 0, 0, 0)
         footer.setSpacing(8)
         footer.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
@@ -294,8 +338,18 @@ class SettingsDrawer(GlassCard):
         self.save_btn.clicked.connect(self._emit_save)
         footer.addWidget(self.save_btn)
 
-        root.addLayout(footer)
+        f_col.addLayout(footer)
+        self._footer_overlay.raise_()
+
         self._refresh_validation_and_preview()
+
+    def resizeEvent(self, event) -> None:  # type: ignore[override]
+        super().resizeEvent(event)
+        w, h = self.width(), self.height()
+        footer_w = min(w - 24, 420)
+        footer_h = 84
+        self._footer_overlay.setGeometry((w - footer_w) // 2, h - footer_h - 8, footer_w, footer_h)
+        self._footer_overlay.raise_()
 
     @staticmethod
     def _serif_font(serif_family: str, size: int) -> QFont:
@@ -318,11 +372,7 @@ class SettingsDrawer(GlassCard):
     def _add_layer_row(self, layer: FolderLayer) -> None:
         container = QWidget()
         container.setStyleSheet("background: transparent;")
-        v = QVBoxLayout(container)
-        v.setContentsMargins(0, 0, 0, 0)
-        v.setSpacing(2)
-
-        row = QHBoxLayout()
+        row = QHBoxLayout(container)
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(6)
 
@@ -336,6 +386,9 @@ class SettingsDrawer(GlassCard):
         edit.textChanged.connect(self._refresh_validation_and_preview)
         row.addWidget(edit, stretch=1)
 
+        flame = RedFlameIndicator()
+        row.addWidget(flame)
+
         rm_btn = QPushButton("✕")
         rm_btn.setFixedSize(28, 28)
         rm_btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -345,15 +398,8 @@ class SettingsDrawer(GlassCard):
             f"QPushButton:hover {{ color: {self._theme.status_error}; }}"
         )
         row.addWidget(rm_btn)
-        v.addLayout(row)
 
-        err_lbl = QLabel("")
-        err_lbl.setWordWrap(True)
-        err_lbl.setStyleSheet(f"color: {self._theme.status_error}; font-size: 12px; background: transparent;")
-        err_lbl.hide()
-        v.addWidget(err_lbl)
-
-        row_obj = _LayerRow(container=container, enabled_cb=cb, edit=edit, err_lbl=err_lbl)
+        row_obj = _LayerRow(container=container, enabled_cb=cb, edit=edit, flame=flame)
         self._layer_rows.append(row_obj)
         rm_btn.clicked.connect(lambda: self._remove_layer_row(row_obj))
         self._layers_layout.addWidget(container)
@@ -372,43 +418,63 @@ class SettingsDrawer(GlassCard):
         ]
 
     def validate_templates(self) -> tuple[bool, Optional[str]]:
-        fn_res = validate_template(self.filename_edit.text(), is_folder=False)
         first_err: Optional[str] = None
-        if not fn_res.is_valid:
-            first_err = fn_res.error
-            self._filename_err_lbl.setText(fn_res.error or "Invalid filename template.")
-            self._filename_err_lbl.show()
-        else:
-            self._filename_err_lbl.hide()
+        all_ok = True
 
-        all_ok = fn_res.is_valid
+        # 1. Validate Filename Template -> subtle red border + flame next to label
+        fn_res = validate_template(self.filename_edit.text(), is_folder=False)
+        if not fn_res.is_valid:
+            all_ok = False
+            first_err = fn_res.error or "Invalid filename template."
+            self.filename_edit.setStyleSheet(_ERROR_INPUT_STYLE)
+            self._filename_flame.set_error(first_err)
+        else:
+            self.filename_edit.setStyleSheet("")
+            self._filename_flame.set_error(None)
+
+        # 2. Validate Tag -> subtle red border + flame next to Tag label
+        tag_err = _validate_tag_input(self.tag_edit.text())
+        if tag_err is not None:
+            all_ok = False
+            self.tag_edit.setStyleSheet(_ERROR_INPUT_STYLE)
+            self._tag_flame.set_error(tag_err)
+            if first_err is None:
+                first_err = tag_err
+        else:
+            self.tag_edit.setStyleSheet("")
+            self._tag_flame.set_error(None)
+
+        # 3. Validate enabled Folder Layers -> subtle red border + flame next to row
         for row in self._layer_rows:
             if not row.enabled_cb.isChecked():
-                row.err_lbl.hide()
+                row.edit.setStyleSheet("")
+                row.flame.set_error(None)
                 continue
             res = validate_template(row.edit.text(), is_folder=True)
             if not res.is_valid:
                 all_ok = False
-                row.err_lbl.setText(res.error or "Invalid folder template.")
-                row.err_lbl.show()
+                err_msg = res.error or "Invalid folder template."
+                row.edit.setStyleSheet(_ERROR_INPUT_STYLE)
+                row.flame.set_error(err_msg)
                 if first_err is None:
-                    first_err = res.error
+                    first_err = err_msg
             else:
-                row.err_lbl.hide()
+                row.edit.setStyleSheet("")
+                row.flame.set_error(None)
 
         return all_ok, first_err
 
     def _refresh_validation_and_preview(self) -> None:
-        valid, err = self.validate_templates()
+        valid, _ = self.validate_templates()
         if hasattr(self, "save_btn"):
             self.save_btn.setEnabled(valid)
 
         _, _, mono = get_font_families()
         if not valid:
-            self._preview_lbl.setText(f"⚠ {err}")
+            # Keep the preview subtle (dimmed) instead of repeating the error text here
             self._preview_lbl.setStyleSheet(
-                f"color: {self._theme.status_error}; font-size: 13px; "
-                "background-color: rgba(35, 14, 22, 165); border-radius: 9px; padding: 9px 12px;"
+                f"font-family: '{mono}'; font-size: 13px; font-weight: 700; "
+                f"color: {self._theme.text_muted}; background: transparent; border: none; padding: 4px 2px;"
             )
             return
 
@@ -420,15 +486,13 @@ class SettingsDrawer(GlassCard):
             )
             self._preview_lbl.setStyleSheet(
                 f"font-family: '{mono}'; font-size: 13px; font-weight: 700; "
-                f"color: {self._theme.accent_ochre}; background-color: rgba(12, 16, 28, 145); "
-                "border-radius: 9px; padding: 9px 12px;"
+                f"color: {self._theme.accent_ochre}; background: transparent; border: none; padding: 4px 2px;"
             )
             self._preview_lbl.setText(img_preview)
-        except Exception as exc:
-            self._preview_lbl.setText(f"⚠ {exc}")
+        except Exception:
             self._preview_lbl.setStyleSheet(
-                f"color: {self._theme.status_error}; font-size: 13px; "
-                "background-color: rgba(35, 14, 22, 165); border-radius: 9px; padding: 9px 12px;"
+                f"font-family: '{mono}'; font-size: 13px; font-weight: 700; "
+                f"color: {self._theme.text_muted}; background: transparent; border: none; padding: 4px 2px;"
             )
 
     def _on_theme_selected(self) -> None:

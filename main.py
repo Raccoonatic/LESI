@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/26 17:12:36 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/26 19:38:01 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/27 20:27:09 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -34,9 +34,12 @@ def main() -> None:
 
     from ui.app import LesiMainWindow
     from ui.single_instance import SingleInstanceGuard
+    from ui.tooltips import FogTooltipFilter
 
     app = QApplication(sys.argv)
     app.setApplicationName("LESI")
+    tooltip_filter = FogTooltipFilter(app)
+    app.installEventFilter(tooltip_filter)
 
     window: LesiMainWindow | None = None
 

@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/26 19:16:14 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/27 20:00:27 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/27 20:27:41 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -1450,3 +1450,71 @@ class BlinkingEyeTriangle(QWidget):
             # Closed eyelid line during the blink
             painter.setPen(QPen(QColor("#1B1408"), 1.5))
             painter.drawLine(QPointF(cx - eye_rx, eye_cy), QPointF(cx + eye_rx, eye_cy))
+
+
+class RedFlameIndicator(QWidget):
+    """
+    Subtle flickering crimson-orange flame placed next to an invalid field label.
+    Hovering over the flame displays the validation error in a tooltip.
+    """
+
+    def __init__(self, parent: Optional[QWidget] = None) -> None:
+        super().__init__(parent)
+        self._phase = 0.0
+        self.setFixedSize(22, 24)
+        self.setCursor(Qt.CursorShape.WhatsThisCursor)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+
+        self._timer = QTimer(self)
+        self._timer.setInterval(33)
+        self._timer.timeout.connect(self._tick)
+        self.hide()
+
+    def set_error(self, error_text: Optional[str]) -> None:
+        if error_text:
+            self.setToolTip(error_text)
+            self.show()
+            if not self._timer.isActive():
+                self._timer.start()
+        else:
+            self.setToolTip("")
+            self.hide()
+            if self._timer.isActive():
+                self._timer.stop()
+
+    def _tick(self) -> None:
+        self._phase = (self._phase + 0.20) % (2 * math.pi)
+        self.update()
+
+    def paintEvent(self, event) -> None:  # type: ignore[override]
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+
+        cx = self.width() / 2.0
+        cy = self.height() / 2.0 + 1.0
+        flick = 0.85 + 0.15 * math.sin(self._phase * 2.5)
+        sway = math.sin(self._phase * 3.1) * 1.4
+
+        # Soft crimson glow
+        aura = QRadialGradient(QPointF(cx, cy), 11.5)
+        aura.setColorAt(0.0, QColor(255, 68, 56, int(195 * flick)))
+        aura.setColorAt(1.0, QColor(239, 68, 68, 0))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(aura)
+        painter.drawEllipse(QPointF(cx, cy), 11.5, 11.5)
+
+        # Outer crimson-orange flame
+        outer = QPainterPath()
+        outer.moveTo(cx, cy + 7.5)
+        outer.cubicTo(cx - 6.4, cy + 3.5, cx - 4.8, cy - 3.2, cx + sway * 0.65, cy - 8.5)
+        outer.cubicTo(cx + 4.8, cy - 3.2, cx + 6.4, cy + 3.5, cx, cy + 7.5)
+        painter.setBrush(QColor("#EF4444"))
+        painter.drawPath(outer)
+
+        # Inner bright ember core
+        inner = QPainterPath()
+        inner.moveTo(cx, cy + 6.0)
+        inner.cubicTo(cx - 3.0, cy + 2.6, cx - 2.2, cy - 1.0, cx + sway * 0.3, cy - 4.4)
+        inner.cubicTo(cx + 2.2, cy - 1.0, cx + 3.0, cy + 2.6, cx, cy + 6.0)
+        painter.setBrush(QColor("#FDE047"))
+        painter.drawPath(inner)
