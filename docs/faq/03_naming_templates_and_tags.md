@@ -11,6 +11,8 @@
 <!--                                                                        -->
 <!-- ********************************************************************** -->
 
+<!-- tags: templates, tokens, tag, folders, preview -->
+
 # Naming Templates, Folder Layers & Tags
 
 Open **Settings** (the purple cog in the bottom-right corner) to customize how LESI names every photo and video and builds your folder tree.

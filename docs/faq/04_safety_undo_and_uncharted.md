@@ -11,6 +11,8 @@
 <!--                                                                        -->
 <!-- ********************************************************************** -->
 
+<!-- tags: safety, undo, trash, md5, uncharted, troubleshooting -->
+
 # Safety Net, Undo & Uncharted Files
 
 LESI is built around one rule: **never lose a memory.**

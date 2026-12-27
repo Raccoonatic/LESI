@@ -11,6 +11,8 @@
 <!--                                                                        -->
 <!-- ********************************************************************** -->
 
+<!-- tags: basics, overview, workflow, local, drive -->
+
 # Welcome to LESI
 
 **LESI (Local & External Storage Indexer)** turns messy folders of photos and videos into clean, date-ordered archives—whether your files live on your computer, an external hard drive, or Google Drive.

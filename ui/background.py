@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/26 19:09:29 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/26 19:11:50 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/26 23:15:53 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -83,6 +83,9 @@ class CosmicBackdrop(QWidget):
         super().__init__(parent)
         self._theme = theme
         self._phase = 0.0
+        self._spot_pos: QPointF | None = None
+        self._spot_alpha = 0.0
+        self._spot_radius = 120.0
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
 
         self._timer = QTimer(self)
@@ -92,6 +95,12 @@ class CosmicBackdrop(QWidget):
 
     def set_theme(self, theme: ThemeSpec) -> None:
         self._theme = theme
+        self.update()
+
+    def set_spotlight(self, pos: QPointF | None, alpha: float, radius: float) -> None:
+        self._spot_pos = pos
+        self._spot_alpha = max(0.0, min(1.0, alpha))
+        self._spot_radius = radius
         self.update()
 
     def _tick(self) -> None:
@@ -155,6 +164,17 @@ class CosmicBackdrop(QWidget):
 
         # 7. Ghostly translucent media glyphs (photo, folder, cloud at low opacity)
         self._draw_ghost_glyphs(painter, w, h)
+
+        # 8. Seamless neon-purple mouse spotlight behind the waving LESI title (no box clipping)
+        if self._spot_pos is not None and self._spot_alpha > 0.01:
+            spot = QRadialGradient(self._spot_pos, self._spot_radius)
+            spot.setColorAt(0.00, QColor(192, 24, 255, int(230 * self._spot_alpha)))
+            spot.setColorAt(0.32, QColor(157, 0, 255, int(145 * self._spot_alpha)))
+            spot.setColorAt(0.66, QColor(118, 0, 225, int(52 * self._spot_alpha)))
+            spot.setColorAt(1.00, QColor(157, 0, 255, 0))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(spot)
+            painter.drawEllipse(self._spot_pos, self._spot_radius, self._spot_radius)
 
     def _draw_arcane_swirls(self, painter: QPainter, w: float, h: float) -> None:
         swirl1 = QPainterPath()

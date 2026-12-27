@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/26 19:16:14 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/26 21:11:18 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/26 23:30:06 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -63,7 +63,7 @@ def _lerp_color(a: QColor, b: QColor, t: float) -> QColor:
 
 
 class GlassCard(QFrame):
-    """Translucent frosted-glass panel with smooth rounded corners and subtle specular sheen."""
+    """Unified matte frosted-glass panel matching Source/Destination across the whole app."""
 
     def __init__(
         self,
@@ -71,6 +71,7 @@ class GlassCard(QFrame):
         *,
         radius: int = 16,
         strong: bool = False,
+        purple_tint: bool = False,
         border_override: Optional[str] = None,
         parent: Optional[QWidget] = None,
     ) -> None:
@@ -78,7 +79,9 @@ class GlassCard(QFrame):
         self._theme = theme
         self._radius = radius
         self._strong = strong
+        self._purple_tint = purple_tint
         self._border_override = border_override
+        self.setFrameShape(QFrame.Shape.NoFrame)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
 
     def set_theme(self, theme: ThemeSpec) -> None:
@@ -93,43 +96,133 @@ class GlassCard(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
 
-        rect = QRectF(self.rect()).adjusted(1.0, 1.0, -1.0, -1.0)
+        rect = QRectF(self.rect()).adjusted(2.0, 2.0, -2.0, -2.0)
         path = QPainterPath()
         path.addRoundedRect(rect, self._radius, self._radius)
 
         fill = QLinearGradient(rect.topLeft(), rect.bottomRight())
-        if self._strong:
-            fill.setColorAt(0.0, QColor(24, 32, 50, 236))
-            fill.setColorAt(1.0, QColor(17, 21, 36, 242))
+        if self._purple_tint:
+            # Same clean matte frosted finish with subtle twilight-purple depth
+            fill.setColorAt(0.0, QColor(31, 24, 54, 234))
+            fill.setColorAt(1.0, QColor(19, 18, 40, 242))
+        elif self._strong:
+            fill.setColorAt(0.0, QColor(24, 33, 52, 232))
+            fill.setColorAt(1.0, QColor(17, 22, 37, 240))
         else:
-            fill.setColorAt(0.0, QColor(26, 35, 55, 172))
-            fill.setColorAt(1.0, QColor(18, 22, 38, 190))
+            # Exact match to Source & Destination cards
+            fill.setColorAt(0.0, QColor(24, 33, 52, 174))
+            fill.setColorAt(1.0, QColor(17, 22, 37, 192))
         painter.fillPath(path, fill)
 
-        sheen_rect = QRectF(rect.left() + 1, rect.top() + 1, rect.width() - 2, rect.height() * 0.42)
-        sheen = QLinearGradient(sheen_rect.topLeft(), sheen_rect.bottomLeft())
-        sheen.setColorAt(0.0, QColor(255, 255, 255, 22))
-        sheen.setColorAt(1.0, QColor(255, 255, 255, 0))
-        painter.save()
-        painter.setClipPath(path)
-        painter.fillRect(sheen_rect, sheen)
-        painter.restore()
+        if self._purple_tint:
+            painter.save()
+            painter.setClipPath(path)
+            neb = QRadialGradient(
+                QPointF(rect.right() * 0.85, rect.bottom() * 0.82),
+                max(rect.width(), rect.height()) * 0.72,
+            )
+            neb.setColorAt(0.0, QColor(148, 42, 235, 58))
+            neb.setColorAt(1.0, QColor(148, 42, 235, 0))
+            painter.fillRect(rect, neb)
+            painter.restore()
 
         if self._border_override:
             border_color = QColor(self._border_override)
             border_width = 1.6
+        elif self._purple_tint:
+            border_color = QColor(176, 130, 238, 68)
+            border_width = 1.0
         else:
-            border_color = QColor(140, 160, 200, 56)
+            border_color = QColor(135, 154, 194, 58)
             border_width = 1.0
         painter.setPen(QPen(border_color, border_width))
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawPath(path)
 
 
+class GlowingTitleLabel(QWidget):
+    """Prevalent, shiny, eldritch-serif title with a seamless contour-hugging halo."""
+
+    def __init__(
+        self,
+        text: str,
+        *,
+        color: str = "#FFE100",
+        glow_color: str = "#C04DFF",
+        font_size: int = 26,
+        align_left: bool = True,
+        parent: Optional[QWidget] = None,
+    ) -> None:
+        super().__init__(parent)
+        self._text = text
+        self._color = QColor(color)
+        self._glow = QColor(glow_color)
+        self._align_left = align_left
+
+        serif, _, _ = get_font_families()
+        self._font = QFont(serif, font_size)
+        self._font.setWeight(QFont.Weight.Bold)
+        self._font.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 1.4)
+
+        # Build the exact letter contour once so we can size the widget with safe halo padding
+        self._text_path = QPainterPath()
+        self._text_path.addText(0.0, 0.0, self._font, self._text)
+        self._bounds = self._text_path.boundingRect()
+
+        self._pad = 14.0  # Cushion larger than max halo spread (10 px) -> zero clipping
+        self.setFixedHeight(int(math.ceil(self._bounds.height() + self._pad * 2.0)))
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+
+    def paintEvent(self, event) -> None:  # type: ignore[override]
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+
+        br = self._bounds
+        if self._align_left:
+            dx = self._pad - br.left()
+        else:
+            dx = (self.width() - br.width()) / 2.0 - br.left()
+        dy = (self.height() - br.height()) / 2.0 - br.top()
+
+        painter.save()
+        painter.translate(dx, dy)
+
+        # Layered contour-hugging halo (widest & softest outer aura -> tightest inner shimmer)
+        halo_layers = (
+            (20.0, 10, 0.00),
+            (15.5, 16, 0.15),
+            (11.5, 24, 0.30),
+            (8.0,  34, 0.50),
+            (5.0,  46, 0.72),
+            (2.6,  62, 0.90),
+        )
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        for stroke_w, alpha, mix in halo_layers:
+            c = _lerp_color(self._glow, self._color, mix)
+            c.setAlpha(alpha)
+            pen = QPen(c, stroke_w)
+            pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+            pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+            painter.setPen(pen)
+            painter.drawPath(self._text_path)
+
+        # Subtle vertical sheen across the crisp letter faces (brighter top -> rich base color)
+        face_grad = QLinearGradient(0.0, br.top(), 0.0, br.bottom())
+        face_grad.setColorAt(0.0, _lerp_color(self._color, QColor("#FFFFFF"), 0.32))
+        face_grad.setColorAt(0.55, self._color)
+        face_grad.setColorAt(1.0, self._color.darker(112))
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(face_grad)
+        painter.drawPath(self._text_path)
+        painter.restore()
+
+
 class MagicButton(QPushButton):
     """
-    Borderless stylish button that rests in a calm desaturated tone and blooms
-    into a bright near-neon magical glow when hovered (no outline).
+    Borderless stylish button that blooms into a bright near-neon glow on hover.
+    Supports dynamic external scaling (e.g. shrinking gently when Aiuto expands nearby).
     """
 
     def __init__(
@@ -138,21 +231,22 @@ class MagicButton(QPushButton):
         theme: ThemeSpec,
         *,
         variant: Literal["violet", "aquamarine", "magenta", "subtle"] = "violet",
-        height: int = 42,
+        height: int = 44,
         parent: Optional[QWidget] = None,
     ) -> None:
         super().__init__(text, parent)
         self._theme = theme
         self._variant = variant
         self._hover_t = 0.0
+        self._scale_factor = 1.0
         self._pressed = False
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setFixedHeight(height + 12)  # Room for unclipped neon aura
-        self.setMinimumWidth(90)
+        self.setFixedHeight(height + 12)
+        self.setMinimumWidth(92)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
 
         _, sans, _ = get_font_families()
-        font = QFont(sans, 11)
+        font = QFont(sans, 12)
         font.setWeight(QFont.Weight.DemiBold)
         self.setFont(font)
 
@@ -172,6 +266,10 @@ class MagicButton(QPushButton):
 
     def set_theme(self, theme: ThemeSpec) -> None:
         self._theme = theme
+        self.update()
+
+    def set_scale_factor(self, factor: float) -> None:
+        self._scale_factor = max(0.75, min(1.2, factor))
         self.update()
 
     def _on_anim_value(self, value: float) -> None:
@@ -210,12 +308,17 @@ class MagicButton(QPushButton):
         pal = self._palette()
         t = self._hover_t if self.isEnabled() else 0.0
         pad = 6.0
-        btn_rect = QRectF(self.rect()).adjusted(pad, pad, -pad, -pad)
+        base_rect = QRectF(self.rect()).adjusted(pad, pad, -pad, -pad)
+
+        # Apply subtle shrink/scale around center when neighbor Aiuto expands
+        cx, cy = base_rect.center().x(), base_rect.center().y()
+        bw = base_rect.width() * self._scale_factor
+        bh = base_rect.height() * self._scale_factor
+        btn_rect = QRectF(cx - bw / 2.0, cy - bh / 2.0, bw, bh)
         if self._pressed and self.isEnabled():
             btn_rect.adjust(1.0, 1.0, -1.0, -1.0)
         radius = 12.0
 
-        # Soft neon bloom on hover — zero hard outline
         if t > 0.02 and self.isEnabled():
             glow_base = QColor(pal.hover_glow)
             for expand, alpha_mult in ((5.5, 0.14), (3.2, 0.26), (1.4, 0.42)):
@@ -245,15 +348,20 @@ class MagicButton(QPushButton):
         painter.drawRoundedRect(btn_rect, radius, radius)
 
         painter.setPen(text_color)
-        painter.setFont(self.font())
+        f = QFont(self.font())
+        f.setPointSizeF(max(9.0, f.pointSizeF() * self._scale_factor))
+        painter.setFont(f)
         painter.drawText(btn_rect, Qt.AlignmentFlag.AlignCenter, self.text())
 
 
 class AiutoButton(QPushButton):
     """
-    Mysterious opaque warm-orange 'Aiuto' button at the bottom of Settings.
-    On hover, transforms into a super shiny bright neon-purple button AND visibly grows larger!
+    Mysterious, desaturated dark-ochre/brown button matching the shape of other buttons.
+    On hover, grows larger and shifts into a smooth electric-blue glow (no stars),
+    emitting hoverProgressChanged so sibling buttons shrink slightly in reaction.
     """
+
+    hoverProgressChanged = Signal(float)
 
     def __init__(self, theme: ThemeSpec, parent: Optional[QWidget] = None) -> None:
         super().__init__("Aiuto", parent)
@@ -261,21 +369,21 @@ class AiutoButton(QPushButton):
         self._hover_t = 0.0
         self._pressed = False
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        # Fixed generous box so the button smoothly expands inside without jolting layout
-        self.setFixedSize(196, 62)
+        self.setFixedSize(142, 58)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
-        self.setToolTip("Open the LESI Help & Google Drive Setup Grimoire (FAQ)")
+        self.setToolTip("Open the LESI FAQ & Google Drive setup guides")
 
-        serif, _, _ = get_font_families()
-        self._base_font_family = serif
+        _, sans, _ = get_font_families()
+        self._sans = sans
 
         self._anim = QVariantAnimation(self)
-        self._anim.setDuration(240)
+        self._anim.setDuration(230)
         self._anim.setEasingCurve(QEasingCurve.Type.OutBack)
         self._anim.valueChanged.connect(self._on_val)
 
     def _on_val(self, val: float) -> None:
         self._hover_t = float(val)
+        self.hoverProgressChanged.emit(max(0.0, min(1.0, self._hover_t)))
         self.update()
 
     def enterEvent(self, event) -> None:  # type: ignore[override]
@@ -306,32 +414,32 @@ class AiutoButton(QPushButton):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
 
-        t = max(0.0, min(1.2, self._hover_t))
-        t_color = max(0.0, min(1.0, t))
+        t = max(0.0, min(1.18, self._hover_t))
+        tc = max(0.0, min(1.0, t))
 
-        # Smoothly grows wider and taller on hover!
-        rest_w, rest_h = 132.0, 38.0
-        grow_w = rest_w + 34.0 * t
-        grow_h = rest_h + 10.0 * t
+        # Same rounded-rectangle shape as other buttons, growing smoothly on hover
+        rest_w, rest_h = 104.0, 38.0
+        grow_w = rest_w + 24.0 * t
+        grow_h = rest_h + 8.0 * t
         if self._pressed:
-            grow_w -= 3.0
-            grow_h -= 2.0
+            grow_w -= 2.5
+            grow_h -= 1.5
 
         cx, cy = self.width() / 2.0, self.height() / 2.0
         rect = QRectF(cx - grow_w / 2.0, cy - grow_h / 2.0, grow_w, grow_h)
-        radius = rect.height() / 2.0
+        radius = 12.0
 
-        # Intense super-shiny neon purple aura on hover
-        if t_color > 0.02:
-            for ex, alpha in ((9.0, 42), (5.5, 88), (2.5, 145)):
-                c = QColor(196, 56, 255, int(alpha * t_color))
+        # Controlled electric-blue aura (not blinding)
+        if tc > 0.02:
+            for ex, alpha in ((6.0, 34), (3.5, 68), (1.5, 108)):
+                c = QColor(14, 165, 255, int(alpha * tc))
                 painter.setPen(Qt.PenStyle.NoPen)
                 painter.setBrush(c)
                 painter.drawRoundedRect(rect.adjusted(-ex, -ex, ex, ex), radius + ex * 0.4, radius + ex * 0.4)
 
-        # Mysterious opaque muted-amber orange -> electric neon purple
-        c_top = _lerp_color(QColor("#B6571A"), QColor("#CE42FF"), t_color)
-        c_bot = _lerp_color(QColor("#80350D"), QColor("#8D00FF"), t_color)
+        # Very desaturated dark brown/ochre almost blending into dark bg -> electric blue
+        c_top = _lerp_color(QColor("#382A22"), QColor("#1D8BFF"), tc)
+        c_bot = _lerp_color(QColor("#2A1F1B"), QColor("#0E5CD6"), tc)
 
         grad = QLinearGradient(rect.topLeft(), rect.bottomLeft())
         grad.setColorAt(0.0, c_top)
@@ -341,33 +449,23 @@ class AiutoButton(QPushButton):
         painter.setBrush(grad)
         painter.drawRoundedRect(rect, radius, radius)
 
-        # Glossy sheen across the top half when hovered
-        if t_color > 0.05:
-            sheen = QLinearGradient(rect.topLeft(), QPointF(rect.left(), rect.center().y()))
-            sheen.setColorAt(0.0, QColor(255, 255, 255, int(130 * t_color)))
-            sheen.setColorAt(1.0, QColor(255, 255, 255, 0))
-            clip = QPainterPath()
-            clip.addRoundedRect(rect, radius, radius)
-            painter.save()
-            painter.setClipPath(clip)
-            painter.fillRect(QRectF(rect.left(), rect.top(), rect.width(), rect.height() * 0.48), sheen)
-            painter.restore()
-
-        font = QFont(self._base_font_family, int(12 + 2.5 * t_color))
-        font.setWeight(QFont.Weight.Bold)
-        font.setItalic(True)
+        font = QFont(self._sans, 12)
+        font.setPointSizeF(11.5 + 1.5 * tc)
+        font.setWeight(QFont.Weight.DemiBold)
         painter.setFont(font)
-        painter.setPen(_lerp_color(QColor("#FFE6B8"), QColor("#FFFFFF"), t_color))
-        painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, "✦  Aiuto  ✦" if t_color > 0.35 else "Aiuto")
+        painter.setPen(_lerp_color(QColor("#B59D86"), QColor("#F2FAFF"), tc))
+        painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, "Aiuto")
 
 
 class BannerTitleWidget(QWidget):
     """
-    Top-center 'LESI' banner title built from transparent L.png, E.png, S.png, I.png (no dots).
-    Floats in a gentle continuous wave, reacts playfully to mouse proximity, and opens About on click.
+    Top-center 'LESI' waving banner letters (L.png, E.png, S.png, I.png, no dots).
+    Grows dynamically to fill available vertical space as the window expands,
+    reporting its neon-purple mouse spotlight to CosmicBackdrop so it never clips.
     """
 
     clicked = Signal()
+    spotlightChanged = Signal(object, float, float)  # (local QPointF, alpha, radius)
 
     def __init__(self, theme: ThemeSpec, assets: AssetManager, parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
@@ -375,33 +473,62 @@ class BannerTitleWidget(QWidget):
         self._assets = assets
         self._phase = 0.0
         self._mouse_pos: Optional[QPointF] = None
-        self._letter_height = 66
-        self._pixmaps = [assets.banner_letter(ch, self._letter_height) for ch in ("L", "E", "S", "I")]
+        self._last_spot_pos = QPointF(0.0, 0.0)
+        self._spot_alpha = 0.0
+        self._mouse_inside = False
+        self._cached_bucket = 0
+        self._pixmaps: list[object] = [None, None, None, None]
 
         self.setMouseTracking(True)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setToolTip("Click to view About LESI")
-        self.setFixedHeight(96)
-        self.setMinimumWidth(290)
+        self.setMinimumHeight(86)
+        self.setMaximumHeight(220)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
 
         self._timer = QTimer(self)
-        self._timer.setInterval(26)  # ~38 FPS fluid wave
+        self._timer.setInterval(24)
         self._timer.timeout.connect(self._tick)
         self._timer.start()
 
+    def _ensure_pixmaps_for_height(self, target_h: int) -> None:
+        bucket = max(56, min(168, (target_h // 8) * 8))
+        if bucket != self._cached_bucket:
+            self._cached_bucket = bucket
+            self._pixmaps = [self._assets.banner_letter(ch, bucket) for ch in ("L", "E", "S", "I")]
+
+    def _emit_spotlight(self) -> None:
+        radius = max(125.0, self.height() * 1.15)
+        self.spotlightChanged.emit(self._last_spot_pos, self._spot_alpha, radius)
+
     def _tick(self) -> None:
         self._phase = (self._phase + 0.075) % (2 * math.pi)
+        prev_alpha = self._spot_alpha
+        # Smooth fade-in when hovering, smooth fade-out when mouse leaves
+        if self._mouse_inside:
+            self._spot_alpha = min(1.0, self._spot_alpha + 0.14)
+        else:
+            self._spot_alpha = max(0.0, self._spot_alpha - 0.07)
+        if self._spot_alpha > 0.0 or prev_alpha > 0.0:
+            self._emit_spotlight()
         self.update()
 
+    def enterEvent(self, event) -> None:  # type: ignore[override]
+        self._mouse_inside = True
+        super().enterEvent(event)
+
     def mouseMoveEvent(self, event) -> None:  # type: ignore[override]
+        self._mouse_inside = True
         self._mouse_pos = event.position()
+        self._last_spot_pos = event.position()
+        self._emit_spotlight()
         self.update()
         super().mouseMoveEvent(event)
 
     def leaveEvent(self, event) -> None:  # type: ignore[override]
+        self._mouse_inside = False
         self._mouse_pos = None
-        self.update()
         super().leaveEvent(event)
 
     def mousePressEvent(self, event) -> None:  # type: ignore[override]
@@ -414,10 +541,13 @@ class BannerTitleWidget(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
 
+        letter_h = int(self.height() * 0.72)
+        self._ensure_pixmaps_for_height(letter_h)
+
         letters = ("L", "E", "S", "I")
-        spacing = 14.0
+        spacing = max(12.0, letter_h * 0.22)
         widths = [
-            float(p.width()) if p is not None else 44.0
+            float(p.width()) if p is not None else float(letter_h * 0.65)
             for p in self._pixmaps
         ]
         total_w = sum(widths) + spacing * (len(letters) - 1)
@@ -428,36 +558,24 @@ class BannerTitleWidget(QWidget):
 
         for idx, (ch, pix, lw) in enumerate(zip(letters, self._pixmaps, widths)):
             cx = cur_x + lw / 2.0
-            # Gentle ocean-like wave offset across L -> E -> S -> I
-            wave_y = math.sin(self._phase - idx * 0.85) * 4.8
+            wave_y = math.sin(self._phase - idx * 0.85) * max(4.2, self.height() * 0.045)
 
-            # Interactive mouse reaction: nearby letter rises, scales up slightly, and glows
             lift = 0.0
             scale = 1.0
             tilt = 0.0
-            glow_strength = 0.0
             if self._mouse_pos is not None:
                 dx = cx - self._mouse_pos.x()
                 dy = (base_cy + wave_y) - self._mouse_pos.y()
                 dist = math.hypot(dx, dy)
-                if dist < 115.0:
-                    prox = 1.0 - (dist / 115.0)
+                reach = max(120.0, self.height() * 1.1)
+                if dist < reach:
+                    prox = 1.0 - (dist / reach)
                     ease = prox * prox
-                    lift = -10.5 * ease
-                    scale = 1.0 + 0.13 * ease
-                    tilt = max(-7.0, min(7.0, dx * 0.08 * ease))
-                    glow_strength = ease
+                    lift = -11.0 * ease
+                    scale = 1.0 + 0.11 * ease
+                    tilt = max(-6.5, min(6.5, dx * 0.07 * ease))
 
             cy = base_cy + wave_y + lift
-
-            if glow_strength > 0.03:
-                aura = QRadialGradient(QPointF(cx, cy), 42.0)
-                aura.setColorAt(0.0, QColor(255, 225, 0, int(115 * glow_strength)))
-                aura.setColorAt(0.55, QColor(175, 65, 255, int(90 * glow_strength)))
-                aura.setColorAt(1.0, QColor(157, 0, 255, 0))
-                painter.setPen(Qt.PenStyle.NoPen)
-                painter.setBrush(aura)
-                painter.drawEllipse(QPointF(cx, cy), 42.0, 42.0)
 
             painter.save()
             painter.translate(cx, cy)
@@ -467,24 +585,40 @@ class BannerTitleWidget(QWidget):
             if pix is not None:
                 painter.drawPixmap(int(-pix.width() / 2), int(-pix.height() / 2), pix)
             else:
-                # Fallback ornate serif letter if PNG hasn't been extracted yet
-                font = QFont(serif, 36)
+                font = QFont(serif, max(28, int(letter_h * 0.62)))
                 font.setWeight(QFont.Weight.Bold)
                 painter.setFont(font)
                 painter.setPen(QColor(self._theme.accent_gold))
-                painter.drawText(QRectF(-28, -32, 56, 64), Qt.AlignmentFlag.AlignCenter, ch)
+                painter.drawText(QRectF(-lw / 2, -letter_h / 2, lw, letter_h), Qt.AlignmentFlag.AlignCenter, ch)
 
             painter.restore()
             cur_x += lw + spacing
 
 
-class CopyMoveSwitch(QWidget):
-    """
-    Animated 2-position squish-and-snap toggle for Copy vs Move,
-    matching the tactile feel of the Photos / Both / Videos switch.
-    """
+def _draw_refraction_halo(painter: QPainter, rect: QRectF, radius: float) -> None:
+    """Soft prismatic light-refraction halo around borderless toggles (no hard outline)."""
+    # Outer diffused refraction glow (cyan-violet-gold spectrum)
+    outer = QLinearGradient(rect.topLeft(), rect.bottomRight())
+    outer.setColorAt(0.00, QColor(96, 215, 255, 42))
+    outer.setColorAt(0.48, QColor(186, 120, 255, 48))
+    outer.setColorAt(1.00, QColor(255, 232, 130, 38))
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(outer)
+    painter.drawRoundedRect(rect.adjusted(-4.0, -4.0, 4.0, 4.0), radius + 4.0, radius + 4.0)
 
-    modeChanged = Signal(object)  # Emits OperationMode
+    # Inner tight caustic shimmer
+    inner = QLinearGradient(rect.topLeft(), rect.bottomRight())
+    inner.setColorAt(0.00, QColor(145, 235, 255, 68))
+    inner.setColorAt(0.50, QColor(210, 165, 255, 76))
+    inner.setColorAt(1.00, QColor(255, 240, 168, 60))
+    painter.setBrush(inner)
+    painter.drawRoundedRect(rect.adjusted(-1.6, -1.6, 1.6, 1.6), radius + 1.6, radius + 1.6)
+
+
+class CopyMoveSwitch(QWidget):
+    """Animated 2-position Copy / Move toggle with borderless light-refraction halo."""
+
+    modeChanged = Signal(object)
 
     def __init__(
         self,
@@ -498,10 +632,10 @@ class CopyMoveSwitch(QWidget):
         self._pos = 1.0 if initial == OperationMode.MOVE else 0.0
         self._squish = 0.0
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setFixedSize(244, 44)
+        self.setFixedSize(268, 52)
 
         _, sans, _ = get_font_families()
-        self._font = QFont(sans, 11)
+        self._font = QFont(sans, 12)
         self._font.setWeight(QFont.Weight.Bold)
 
         self._pos_anim = QVariantAnimation(self)
@@ -558,11 +692,13 @@ class CopyMoveSwitch(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
 
-        rect = QRectF(self.rect()).adjusted(2.0, 3.0, -2.0, -3.0)
+        rect = QRectF(self.rect()).adjusted(6.0, 6.0, -6.0, -6.0)
         radius = rect.height() / 2.0
 
+        _draw_refraction_halo(painter, rect, radius)
+
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(13, 18, 30, 220))
+        painter.setBrush(QColor(13, 18, 32, 228))
         painter.drawRoundedRect(rect, radius, radius)
 
         half_w = rect.width() / 2.0
@@ -585,7 +721,7 @@ class CopyMoveSwitch(QWidget):
 
         if self._mode == OperationMode.COPY:
             glow_c = QColor("#2DD4BF")
-            fa, fb = QColor("#18BFA8"), QColor("#1D7DA8")
+            fa, fb = QColor("#18C7B0"), QColor("#1A82B0")
             txt_c = QColor("#061C1B")
             label = "Copy"
         else:
@@ -594,7 +730,7 @@ class CopyMoveSwitch(QWidget):
             txt_c = QColor("#FFFFFF")
             label = "Move"
 
-        for ex, alpha in ((4.5, 52), (2.2, 100)):
+        for ex, alpha in ((5.0, 52), (2.4, 102)):
             c = QColor(glow_c)
             c.setAlpha(alpha)
             painter.setBrush(c)
@@ -611,7 +747,7 @@ class CopyMoveSwitch(QWidget):
 
 
 class TriMediaSwitch(QWidget):
-    """Animated 3-position toggle switch (Photos — Both — Videos) with glowing squish-and-snap nub."""
+    """Animated 3-position Photos / Both / Videos toggle with borderless light-refraction halo."""
 
     modeChanged = Signal(str)
 
@@ -634,12 +770,12 @@ class TriMediaSwitch(QWidget):
         self._pos = float(self._MODES.index(initial))
         self._squish = 0.0
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setFixedHeight(44)
-        self.setMinimumWidth(280)
+        self.setFixedHeight(52)
+        self.setMinimumWidth(300)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
 
         _, sans, _ = get_font_families()
-        self._font = QFont(sans, 11)
+        self._font = QFont(sans, 12)
         self._font.setWeight(QFont.Weight.Bold)
 
         self._pos_anim = QVariantAnimation(self)
@@ -702,11 +838,13 @@ class TriMediaSwitch(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
 
-        rect = QRectF(self.rect()).adjusted(2.0, 3.0, -2.0, -3.0)
+        rect = QRectF(self.rect()).adjusted(6.0, 6.0, -6.0, -6.0)
         radius = rect.height() / 2.0
 
+        _draw_refraction_halo(painter, rect, radius)
+
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(13, 18, 30, 220))
+        painter.setBrush(QColor(13, 18, 32, 228))
         painter.drawRoundedRect(rect, radius, radius)
 
         seg_w = rect.width() / 3.0
@@ -742,7 +880,7 @@ class TriMediaSwitch(QWidget):
             fill_a, fill_b = QColor("#FFE45C"), QColor("#B574F5")
             text_c = QColor("#0B0F19")
 
-        for ex, alpha in ((4.5, 55), (2.2, 100)):
+        for ex, alpha in ((5.0, 56), (2.4, 102)):
             c = QColor(glow_c)
             c.setAlpha(alpha)
             painter.setPen(Qt.PenStyle.NoPen)
@@ -761,7 +899,7 @@ class TriMediaSwitch(QWidget):
 
 
 class BlueFireCheckBox(QWidget):
-    """Custom checkbox that ignites with animated blue lantern fire when toggled on."""
+    """Checkbox that ignites with animated blue lantern fire when toggled on (supports empty label too)."""
 
     toggled = Signal(bool)
 
@@ -779,12 +917,15 @@ class BlueFireCheckBox(QWidget):
         self._hovered = False
         self._phase = 0.0
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setFixedHeight(34)
-        self.setMinimumWidth(148)
+        self.setFixedHeight(36)
+        if label_text:
+            self.setMinimumWidth(152)
+        else:
+            self.setFixedWidth(36)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
 
         _, sans, _ = get_font_families()
-        self._font = QFont(sans, 11)
+        self._font = QFont(sans, 12)
         self._font.setWeight(QFont.Weight.DemiBold)
 
         self._timer = QTimer(self)
@@ -828,55 +969,54 @@ class BlueFireCheckBox(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
 
-        box_size = 22.0
-        bx = 10.0
+        box_size = 24.0
+        bx = 6.0 if not self._label_text else 8.0
         by = (self.height() - box_size) / 2.0
         box = QRectF(bx, by, box_size, box_size)
         cx, cy = box.center().x(), box.center().y()
 
         if self._checked:
             flick = 0.85 + 0.15 * math.sin(self._phase * 2.3)
-            # Soft blue fire aura
-            aura = QRadialGradient(QPointF(cx, cy), 17.5)
-            aura.setColorAt(0.0, QColor(56, 189, 248, int(190 * flick)))
-            aura.setColorAt(0.6, QColor(14, 165, 233, int(90 * flick)))
+            aura = QRadialGradient(QPointF(cx, cy), 18.0)
+            aura.setColorAt(0.0, QColor(56, 189, 248, int(195 * flick)))
+            aura.setColorAt(0.6, QColor(14, 165, 233, int(92 * flick)))
             aura.setColorAt(1.0, QColor(56, 189, 248, 0))
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(aura)
-            painter.drawEllipse(QPointF(cx, cy), 17.5, 17.5)
+            painter.drawEllipse(QPointF(cx, cy), 18.0, 18.0)
 
             painter.setBrush(QColor(12, 26, 46, 235))
             painter.drawRoundedRect(box, 6.0, 6.0)
 
-            # Animated blue fire tongue inside the box (matches Lantern!)
             sway = math.sin(self._phase * 3.1) * 1.5
             outer_flame = QPainterPath()
-            outer_flame.moveTo(cx, cy + 7.2)
-            outer_flame.cubicTo(cx - 6.8, cy + 3.2, cx - 4.8, cy - 3.6, cx + sway * 0.65, cy - 8.2)
-            outer_flame.cubicTo(cx + 4.8, cy - 3.6, cx + 6.8, cy + 3.2, cx, cy + 7.2)
+            outer_flame.moveTo(cx, cy + 7.6)
+            outer_flame.cubicTo(cx - 7.0, cy + 3.4, cx - 5.0, cy - 3.6, cx + sway * 0.65, cy - 8.6)
+            outer_flame.cubicTo(cx + 5.0, cy - 3.6, cx + 7.0, cy + 3.4, cx, cy + 7.6)
             painter.setBrush(QColor("#38BDF8"))
             painter.drawPath(outer_flame)
 
             inner_flame = QPainterPath()
-            inner_flame.moveTo(cx, cy + 6.0)
-            inner_flame.cubicTo(cx - 3.2, cy + 2.6, cx - 2.3, cy - 1.2, cx + sway * 0.3, cy - 4.5)
-            inner_flame.cubicTo(cx + 2.3, cy - 1.2, cx + 3.2, cy + 2.6, cx, cy + 6.0)
+            inner_flame.moveTo(cx, cy + 6.4)
+            inner_flame.cubicTo(cx - 3.4, cy + 2.8, cx - 2.4, cy - 1.2, cx + sway * 0.3, cy - 4.8)
+            inner_flame.cubicTo(cx + 2.4, cy - 1.2, cx + 3.4, cy + 2.8, cx, cy + 6.4)
             painter.setBrush(QColor("#E0F7FF"))
             painter.drawPath(inner_flame)
         else:
-            painter.setPen(QPen(QColor(199, 146, 255, 130 if self._hovered else 70), 1.3))
-            painter.setBrush(QColor(14, 20, 34, 210))
+            painter.setPen(QPen(QColor(199, 146, 255, 140 if self._hovered else 72), 1.3))
+            painter.setBrush(QColor(14, 20, 34, 215))
             painter.drawRoundedRect(box, 6.0, 6.0)
 
-        painter.setFont(self._font)
-        text_color = QColor("#7DD3FC") if self._checked else QColor(self._theme.text_secondary)
-        painter.setPen(text_color)
-        text_rect = QRectF(bx + box_size + 10.0, 0, self.width() - (bx + box_size + 12.0), self.height())
-        painter.drawText(text_rect, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, self._label_text)
+        if self._label_text:
+            painter.setFont(self._font)
+            text_color = QColor("#7DD3FC") if self._checked else QColor(self._theme.text_secondary)
+            painter.setPen(text_color)
+            text_rect = QRectF(bx + box_size + 10.0, 0, self.width() - (bx + box_size + 12.0), self.height())
+            painter.drawText(text_rect, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, self._label_text)
 
 
 class MagicPathField(QWidget):
-    """Frosted directory/Drive input with serif title, Browse/Verify buttons, and verify swirl."""
+    """Frosted directory/Drive input with eldritch serif yellow title and animated verify swirl."""
 
     browseClicked = Signal()
     verifyClicked = Signal()
@@ -903,15 +1043,15 @@ class MagicPathField(QWidget):
         self._swirl_timer.timeout.connect(self._tick_swirl)
 
         outer = QVBoxLayout(self)
-        outer.setContentsMargins(16, 13, 16, 13)
-        outer.setSpacing(7)
+        outer.setContentsMargins(18, 14, 18, 14)
+        outer.setSpacing(8)
 
         header_row = QHBoxLayout()
         header_row.setContentsMargins(0, 0, 0, 0)
 
         serif, _, _ = get_font_families()
         self._title_lbl = QLabel(label_text)
-        title_font = QFont(serif, 12)
+        title_font = QFont(serif, 14)
         title_font.setWeight(QFont.Weight.Bold)
         title_font.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 1.6)
         self._title_lbl.setFont(title_font)
@@ -921,7 +1061,7 @@ class MagicPathField(QWidget):
         header_row.addStretch(1)
 
         self._badge_lbl = QLabel("")
-        self._badge_lbl.setStyleSheet(f"color: {theme.text_muted}; font-size: 12px; background: transparent;")
+        self._badge_lbl.setStyleSheet(f"color: {theme.text_muted}; font-size: 13px; background: transparent;")
         header_row.addWidget(self._badge_lbl)
         outer.addLayout(header_row)
 
@@ -929,21 +1069,21 @@ class MagicPathField(QWidget):
         input_row.setContentsMargins(0, 0, 0, 0)
         input_row.setSpacing(8)
 
-        self.browse_btn = MagicButton("Browse", theme, variant="subtle", height=36)
-        self.browse_btn.setFixedWidth(98)
+        self.browse_btn = MagicButton("Browse", theme, variant="subtle", height=38)
+        self.browse_btn.setFixedWidth(104)
         self.browse_btn.setToolTip("Pick a local folder from your computer")
         self.browse_btn.clicked.connect(self.browseClicked.emit)
         input_row.addWidget(self.browse_btn)
 
         self.line_edit = QLineEdit()
         self.line_edit.setPlaceholderText(placeholder)
-        self.line_edit.setFixedHeight(40)
+        self.line_edit.setFixedHeight(42)
         self.line_edit.setToolTip(tooltip_text)
         self.line_edit.textChanged.connect(self._on_text_edited)
         input_row.addWidget(self.line_edit, stretch=1)
 
-        self.verify_btn = MagicButton("Verify", theme, variant="violet", height=36)
-        self.verify_btn.setFixedWidth(94)
+        self.verify_btn = MagicButton("Verify", theme, variant="violet", height=38)
+        self.verify_btn.setFixedWidth(98)
         self.verify_btn.setToolTip("Verify that LESI can access this folder or Google Drive link")
         self.verify_btn.clicked.connect(self.verifyClicked.emit)
         input_row.addWidget(self.verify_btn)
@@ -975,7 +1115,7 @@ class MagicPathField(QWidget):
         self._fill_progress = 0.0
         self.verify_btn.setEnabled(False)
         self._badge_lbl.setText("✦ Weaving access check…")
-        self._badge_lbl.setStyleSheet(f"color: {self._theme.accent_purple_soft}; font-size: 12px; background: transparent;")
+        self._badge_lbl.setStyleSheet(f"color: {self._theme.accent_purple_soft}; font-size: 13px; background: transparent;")
         self._swirl_timer.start()
         self.update()
 
@@ -986,7 +1126,7 @@ class MagicPathField(QWidget):
         self.verify_btn.setEnabled(True)
         if ok:
             self._badge_lbl.setText(f"✦ {summary}")
-            self._badge_lbl.setStyleSheet(f"color: {self._theme.status_safe}; font-size: 12px; background: transparent;")
+            self._badge_lbl.setStyleSheet(f"color: {self._theme.status_safe}; font-size: 13px; background: transparent;")
         else:
             self._badge_lbl.setText("")
         self.update()
@@ -1047,11 +1187,7 @@ class MagicPathField(QWidget):
 
 
 class FloatingCornerTrigger(QPushButton):
-    """
-    Floating bobbing corner icon button (borderless medallion):
-      - 'cog': idle LIGHT PURPLE (#C792FF) -> hover BRIGHT YELLOW (#FFE100)
-      - 'lantern': idle LIGHT PURPLE (#C792FF) frame -> lights up in BLUE FIRE on unread alerts
-    """
+    """Floating bobbing corner icon button (light purple idle -> yellow hover; blue fire when lantern is lit)."""
 
     def __init__(
         self,
@@ -1066,7 +1202,7 @@ class FloatingCornerTrigger(QPushButton):
         self._hovered = False
         self._phase = 0.0 if kind == "cog" else math.pi * 0.65
         self._spin_angle = 0.0
-        self.setFixedSize(62, 70)
+        self.setFixedSize(64, 72)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
 
@@ -1112,25 +1248,24 @@ class FloatingCornerTrigger(QPushButton):
 
         if self._kind == "lantern" and self._lit:
             flicker = 0.84 + 0.16 * math.sin(self._phase * 3.7)
-            aura = QRadialGradient(QPointF(cx, cy), 29.0)
+            aura = QRadialGradient(QPointF(cx, cy), 30.0)
             aura.setColorAt(0.0, QColor(56, 189, 248, int(205 * flicker)))
             aura.setColorAt(0.55, QColor(14, 165, 233, int(105 * flicker)))
             aura.setColorAt(1.0, QColor(56, 189, 248, 0))
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(aura)
-            painter.drawEllipse(QPointF(cx, cy), 29.0, 29.0)
+            painter.drawEllipse(QPointF(cx, cy), 30.0, 30.0)
         elif self._hovered:
-            aura = QRadialGradient(QPointF(cx, cy), 27.0)
+            aura = QRadialGradient(QPointF(cx, cy), 28.0)
             aura.setColorAt(0.0, QColor(255, 225, 0, 145))
             aura.setColorAt(1.0, QColor(255, 225, 0, 0))
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(aura)
-            painter.drawEllipse(QPointF(cx, cy), 27.0, 27.0)
+            painter.drawEllipse(QPointF(cx, cy), 28.0, 28.0)
 
-        # Borderless frosted circle
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(18, 24, 38, 215))
-        painter.drawEllipse(QPointF(cx, cy), 23.0, 23.0)
+        painter.setBrush(QColor(22, 20, 42, 218))
+        painter.drawEllipse(QPointF(cx, cy), 24.0, 24.0)
 
         if self._kind == "cog":
             self._paint_cog(painter, cx, cy)
@@ -1142,7 +1277,6 @@ class FloatingCornerTrigger(QPushButton):
         painter.translate(cx, cy)
         painter.rotate(self._spin_angle)
 
-        # Inverted palette: Idle = light purple, Hover = bright luminous yellow!
         color = QColor("#FFE100") if self._hovered else QColor("#C792FF")
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(color)
@@ -1150,53 +1284,52 @@ class FloatingCornerTrigger(QPushButton):
         for i in range(8):
             painter.save()
             painter.rotate(i * 45.0)
-            painter.drawRoundedRect(QRectF(-2.7, -13.8, 5.4, 5.2), 1.4, 1.4)
+            painter.drawRoundedRect(QRectF(-2.8, -14.2, 5.6, 5.4), 1.4, 1.4)
             painter.restore()
 
-        painter.drawEllipse(QPointF(0, 0), 10.0, 10.0)
-        painter.setBrush(QColor(18, 24, 38, 242))
-        painter.drawEllipse(QPointF(0, 0), 4.8, 4.8)
+        painter.drawEllipse(QPointF(0, 0), 10.2, 10.2)
+        painter.setBrush(QColor(22, 20, 42, 242))
+        painter.drawEllipse(QPointF(0, 0), 4.9, 4.9)
         painter.restore()
 
     def _paint_lantern(self, painter: QPainter, cx: float, cy: float) -> None:
-        # Matching light purple idle frame; bright yellow trim on hover
         frame_c = QColor("#FFE100") if self._hovered else QColor("#C792FF")
         painter.setPen(QPen(frame_c, 1.6))
         painter.setBrush(Qt.BrushStyle.NoBrush)
 
-        painter.drawArc(QRectF(cx - 4.2, cy - 15.6, 8.4, 6.2), 0, 180 * 16)
+        painter.drawArc(QRectF(cx - 4.4, cy - 16.0, 8.8, 6.4), 0, 180 * 16)
 
         cap = QPainterPath()
-        cap.moveTo(cx - 8.0, cy - 8.8)
-        cap.lineTo(cx, cy - 12.6)
-        cap.lineTo(cx + 8.0, cy - 8.8)
+        cap.moveTo(cx - 8.2, cy - 9.0)
+        cap.lineTo(cx, cy - 13.0)
+        cap.lineTo(cx + 8.2, cy - 9.0)
         cap.closeSubpath()
         painter.setBrush(frame_c)
         painter.drawPath(cap)
 
-        chamber = QRectF(cx - 6.8, cy - 8.4, 13.6, 15.0)
+        chamber = QRectF(cx - 7.0, cy - 8.6, 14.0, 15.4)
         painter.setBrush(QColor(14, 24, 42, 185))
         painter.drawRoundedRect(chamber, 2.5, 2.5)
 
         if self._lit:
             flick = math.sin(self._phase * 4.5) * 1.4
             outer_flame = QPainterPath()
-            outer_flame.moveTo(cx, cy + 5.6)
-            outer_flame.cubicTo(cx - 5.4, cy + 2.6, cx - 4.0, cy - 3.6, cx + flick * 0.6, cy - 7.0)
-            outer_flame.cubicTo(cx + 4.0, cy - 3.6, cx + 5.4, cy + 2.6, cx, cy + 5.6)
+            outer_flame.moveTo(cx, cy + 5.8)
+            outer_flame.cubicTo(cx - 5.6, cy + 2.6, cx - 4.0, cy - 3.6, cx + flick * 0.6, cy - 7.2)
+            outer_flame.cubicTo(cx + 4.0, cy - 3.6, cx + 5.6, cy + 2.6, cx, cy + 5.8)
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor("#38BDF8"))
             painter.drawPath(outer_flame)
 
             inner_flame = QPainterPath()
-            inner_flame.moveTo(cx, cy + 4.6)
-            inner_flame.cubicTo(cx - 2.5, cy + 2.2, cx - 1.9, cy - 1.2, cx + flick * 0.3, cy - 3.8)
-            inner_flame.cubicTo(cx + 1.9, cy - 1.2, cx + 2.5, cy + 2.2, cx, cy + 4.6)
+            inner_flame.moveTo(cx, cy + 4.8)
+            inner_flame.cubicTo(cx - 2.6, cy + 2.2, cx - 1.9, cy - 1.2, cx + flick * 0.3, cy - 3.9)
+            inner_flame.cubicTo(cx + 1.9, cy - 1.2, cx + 2.6, cy + 2.2, cx, cy + 4.8)
             painter.setBrush(QColor("#E0F7FF"))
             painter.drawPath(inner_flame)
 
         painter.setPen(QPen(frame_c, 1.4))
-        painter.drawLine(QPointF(cx - 6.8, cy - 8.4), QPointF(cx - 6.8, cy + 6.6))
-        painter.drawLine(QPointF(cx + 6.8, cy - 8.4), QPointF(cx + 6.8, cy + 6.6))
+        painter.drawLine(QPointF(cx - 7.0, cy - 8.6), QPointF(cx - 7.0, cy + 6.8))
+        painter.drawLine(QPointF(cx + 7.0, cy - 8.6), QPointF(cx + 7.0, cy + 6.8))
         painter.setBrush(frame_c)
-        painter.drawRoundedRect(QRectF(cx - 8.4, cy + 6.6, 16.8, 3.4), 1.4, 1.4)
+        painter.drawRoundedRect(QRectF(cx - 8.6, cy + 6.8, 17.2, 3.5), 1.4, 1.4)

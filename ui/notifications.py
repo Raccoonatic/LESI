@@ -6,10 +6,11 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/26 19:30:40 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/26 21:16:02 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/26 22:57:31 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -17,7 +18,6 @@ from datetime import datetime
 from typing import Literal, Optional
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
@@ -27,8 +27,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ui.theme import ThemeSpec, get_font_families
-from ui.widgets import GlassCard, MagicButton
+from ui.theme import ThemeSpec
+from ui.widgets import GlassCard, GlowingTitleLabel, MagicButton
 
 
 @dataclass
@@ -96,30 +96,30 @@ class _NotificationCard(GlassCard):
             "error": theme.status_error,
         }
         accent = accent_map[item.kind]
-        super().__init__(theme, radius=12, strong=False, border_override=accent, parent=parent)
+        super().__init__(theme, radius=13, strong=False, border_override=accent, parent=parent)
         self._item = item
         self._expanded = False
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(12, 10, 12, 10)
-        layout.setSpacing(5)
+        layout.setContentsMargins(14, 12, 14, 12)
+        layout.setSpacing(6)
 
         top = QHBoxLayout()
         top.setContentsMargins(0, 0, 0, 0)
-        title_lbl = QLabel(f"✦ {item.title}")
-        title_lbl.setStyleSheet(f"color: {accent}; font-weight: 700; font-size: 12px; background: transparent;")
+        title_lbl = QLabel(item.title)
+        title_lbl.setStyleSheet(f"color: {accent}; font-weight: 700; font-size: 14px; background: transparent;")
         top.addWidget(title_lbl, stretch=1)
 
         time_lbl = QLabel(item.timestamp)
-        time_lbl.setStyleSheet(f"color: {theme.text_muted}; font-size: 10px; background: transparent;")
+        time_lbl.setStyleSheet(f"color: {theme.text_muted}; font-size: 12px; background: transparent;")
         top.addWidget(time_lbl)
 
         dismiss_btn = QPushButton("✕")
-        dismiss_btn.setFixedSize(22, 22)
+        dismiss_btn.setFixedSize(24, 24)
         dismiss_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         dismiss_btn.setToolTip("Dismiss notification")
         dismiss_btn.setStyleSheet(
-            f"QPushButton {{ background: transparent; color: {theme.text_muted}; border: none; font-weight: bold; }}"
+            f"QPushButton {{ background: transparent; color: {theme.text_muted}; border: none; font-weight: bold; font-size: 14px; }}"
             f"QPushButton:hover {{ color: {theme.status_error}; }}"
         )
         dismiss_btn.clicked.connect(lambda: self.dismissed.emit(item.id))
@@ -128,7 +128,7 @@ class _NotificationCard(GlassCard):
 
         self._body_lbl = QLabel(item.short_text)
         self._body_lbl.setWordWrap(True)
-        self._body_lbl.setStyleSheet(f"color: {theme.text_secondary}; font-size: 12px; background: transparent;")
+        self._body_lbl.setStyleSheet(f"color: {theme.text_secondary}; font-size: 13px; background: transparent;")
         layout.addWidget(self._body_lbl)
 
         if item.full_text.strip() and item.full_text.strip() != item.short_text.strip():
@@ -136,8 +136,8 @@ class _NotificationCard(GlassCard):
             self._toggle_btn.setCursor(Qt.CursorShape.PointingHandCursor)
             self._toggle_btn.setStyleSheet(
                 f"QPushButton {{ background: transparent; color: {theme.accent_blue_fire}; "
-                "border: none; text-align: left; font-size: 11px; padding: 0px; }}"
-                f"QPushButton:hover {{ color: {theme.accent_ochre}; }}"
+                "border: none; text-align: left; font-size: 12px; font-weight: 600; padding: 0px; }}"
+                f"QPushButton:hover {{ color: {theme.accent_gold}; }}"
             )
             self._toggle_btn.clicked.connect(self._toggle_expand)
             layout.addWidget(self._toggle_btn, alignment=Qt.AlignmentFlag.AlignLeft)
@@ -160,28 +160,28 @@ class NotificationsDrawer(GlassCard):
         self._theme = theme
 
         root = QVBoxLayout(self)
-        root.setContentsMargins(16, 16, 16, 16)
+        root.setContentsMargins(20, 14, 20, 16)
         root.setSpacing(10)
 
-        serif, _, _ = get_font_families()
         head = QHBoxLayout()
-        title = QLabel("✦ Lantern Logs")
-        title_font = QFont(serif, 19)
-        title_font.setWeight(QFont.Weight.Bold)
-        title.setFont(title_font)
-        title.setStyleSheet(f"color: {theme.accent_blue_fire}; background: transparent;")
-        head.addWidget(title)
-        head.addStretch(1)
+        title = GlowingTitleLabel(
+            "Lantern Logs",
+            color=theme.accent_blue_fire,
+            glow_color="#38BDF8",
+            font_size=26,
+            align_left=True,
+        )
+        head.addWidget(title, stretch=1)
 
-        clear_btn = MagicButton("Clear All", theme, variant="subtle", height=28)
-        clear_btn.setFixedWidth(88)
+        clear_btn = MagicButton("Clear All", theme, variant="subtle", height=32)
+        clear_btn.setFixedWidth(100)
         clear_btn.clicked.connect(self._clear_all)
         head.addWidget(clear_btn)
         root.addLayout(head)
 
-        sub = QLabel("Session alerts & run summaries. Cleared automatically when LESI closes.")
+        sub = QLabel("Session alerts & completed run summaries.")
         sub.setWordWrap(True)
-        sub.setStyleSheet(f"color: {theme.text_muted}; font-size: 11px; background: transparent;")
+        sub.setStyleSheet(f"color: {theme.text_muted}; font-size: 12px; background: transparent;")
         root.addWidget(sub)
 
         scroll = QScrollArea()
@@ -189,7 +189,7 @@ class NotificationsDrawer(GlassCard):
         self._list_host = QWidget()
         self._list_host.setStyleSheet("background: transparent;")
         self._list_layout = QVBoxLayout(self._list_host)
-        self._list_layout.setContentsMargins(0, 4, 4, 4)
+        self._list_layout.setContentsMargins(0, 4, 6, 4)
         self._list_layout.setSpacing(10)
         self._list_layout.addStretch(1)
         scroll.setWidget(self._list_host)
@@ -207,7 +207,7 @@ class NotificationsDrawer(GlassCard):
         if not items:
             empty = QLabel("All quiet in the archive.\nCompleted runs and alerts will appear here.")
             empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            empty.setStyleSheet(f"color: {self._theme.text_muted}; font-size: 12px; padding: 28px; background: transparent;")
+            empty.setStyleSheet(f"color: {self._theme.text_muted}; font-size: 14px; padding: 32px; background: transparent;")
             self._list_layout.addWidget(empty)
         else:
             for item in items:

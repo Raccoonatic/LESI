@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/26 19:37:02 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/26 21:24:41 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/26 23:24:01 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -22,6 +22,7 @@ from PySide6.QtCore import (
     QEasingCurve,
     QObject,
     QPoint,
+    QPointF,
     QPropertyAnimation,
     Qt,
     Signal,
@@ -122,8 +123,12 @@ class LesiMainWindow(QMainWindow):
         self._notif_open = False
         self._progress_win: Optional[FloatingProgressWindow] = None
 
-        self.setWindowTitle("LESI — Local & External Storage Indexer")
+        self.setWindowTitle("Local & External Storage Indexer")
         self.setWindowIcon(self.assets.get_window_icon())
+        _, sans_family, _ = get_font_families()
+        app_inst = QGuiApplication.instance()
+        if app_inst is not None:
+            app_inst.setFont(QFont(sans_family, 11))
         self.setStyleSheet(build_global_stylesheet(self.theme))
 
         # Launch centered covering ~25% of total screen area (50% W x 50% H), fully resizable
@@ -181,12 +186,11 @@ class LesiMainWindow(QMainWindow):
         self._ws_layout.setContentsMargins(46, 18, 46, 36)
         self._ws_layout.setSpacing(12)
 
-        # Top-center floating wave banner title: L E S I (no dots, no logo, no description)
+        # Top-center floating wave banner title: L E S I (grows to fill space as window resizes!)
         self.banner_title = BannerTitleWidget(self.theme, self.assets)
         self.banner_title.clicked.connect(self._open_about)
-        self._ws_layout.addWidget(self.banner_title, alignment=Qt.AlignmentFlag.AlignHCenter)
-
-        self._ws_layout.addStretch(1)
+        self.banner_title.spotlightChanged.connect(self._on_banner_spotlight)
+        self._ws_layout.addWidget(self.banner_title, stretch=1)
 
         # Centered responsive stack
         self._center_wrap = QWidget()
@@ -286,6 +290,14 @@ class LesiMainWindow(QMainWindow):
         self._ws_layout.addWidget(self._center_wrap, alignment=Qt.AlignmentFlag.AlignHCenter)
         self._ws_layout.addStretch(2)
 
+    def _on_banner_spotlight(self, local_pos: QPointF, alpha: float, radius: float) -> None:
+        if alpha <= 0.0:
+            self._backdrop.set_spotlight(None, 0.0, radius)
+            return
+        origin = self.banner_title.mapTo(self._stage, QPoint(0, 0))
+        mapped = QPointF(origin.x() + local_pos.x(), origin.y() + local_pos.y())
+        self._backdrop.set_spotlight(mapped, alpha, radius)
+
     # ------------------------------------------------------------------
     # Wide Sliding Drawers (Icon rides into the opposite third of screen)
     # ------------------------------------------------------------------
@@ -317,8 +329,10 @@ class LesiMainWindow(QMainWindow):
         self._notif_anims: list[QPropertyAnimation] = []
 
     def _drawer_width(self) -> int:
-        # Wide ~66% span so the riding cog/lantern lands in the opposite third of the screen
-        return max(440, min(int(self.width() * 0.68), int(self.width() * 0.66)))
+        # Targets half the window (~50%) at default size; takes more when narrow and less when wide
+        w = self.width()
+        target = int(w * 0.34 + 165)
+        return max(380, min(int(w * 0.62), target))
 
     def _layout_floating_elements(self) -> None:
         w, h = self._root.width(), self._root.height()
@@ -499,8 +513,8 @@ class LesiMainWindow(QMainWindow):
     def _open_faq(self) -> None:
         card = FaqDialogCard(
             self.theme,
-            max_width=int(self.width() * 0.88),
-            max_height=int(self.height() * 0.84),
+            max_width=int(self.width() * 0.94),
+            max_height=int(self.height() * 0.90),
         )
         card.closed.connect(self._close_blocking_modal)
         self._show_blocking_modal(card)

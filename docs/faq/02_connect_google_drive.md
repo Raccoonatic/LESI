@@ -11,6 +11,8 @@
 <!--                                                                        -->
 <!-- ********************************************************************** -->
 
+<!-- tags: drive, amulet, oauth, credentials, setup, tutorial -->
+
 # Connecting LESI to Google Drive
 
 To let LESI read, sort, upload, or download files from your Google Drive, you need to connect it once using a **Google Cloud Desktop Key** (stored privately on your computer in `~/.lesi/credentials.json` and never shared with anyone).
