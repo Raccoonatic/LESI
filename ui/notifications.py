@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/26 19:30:40 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/26 22:57:31 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/27 20:57:10 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -28,7 +28,7 @@ from PySide6.QtWidgets import (
 )
 
 from ui.theme import ThemeSpec
-from ui.widgets import GlassCard, GlowingTitleLabel, MagicButton
+from ui.widgets import GlassCard, GlowingTitleLabel, MagicButton, enable_smooth_scroll
 
 
 @dataclass
@@ -193,6 +193,7 @@ class NotificationsDrawer(GlassCard):
         self._list_layout.setSpacing(10)
         self._list_layout.addStretch(1)
         scroll.setWidget(self._list_host)
+        enable_smooth_scroll(scroll)
         root.addWidget(scroll, stretch=1)
 
         self.refresh()

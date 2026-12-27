@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/26 21:13:00 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/27 02:05:45 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/27 20:59:38 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -37,7 +37,7 @@ from PySide6.QtWidgets import (
 
 from ui.assets import get_faq_dir
 from ui.theme import ThemeSpec, get_font_families
-from ui.widgets import GlassCard, GlowingTitleLabel, MagicButton
+from ui.widgets import GlassCard, GlowingTitleLabel, MagicButton, enable_smooth_scroll
 
 _TAG_COMMENT_RE = re.compile(r"<!--\s*tags\s*:\s*([^>]+?)\s*-->", re.IGNORECASE)
 
@@ -330,14 +330,14 @@ class FaqDialogCard(GlassCard):
         self,
         theme: ThemeSpec,
         *,
-        max_width: int = 960,
-        max_height: int = 660,
         parent: Optional[QWidget] = None,
     ) -> None:
         super().__init__(theme, radius=18, strong=True, border_override=None, parent=parent)
         self._theme = theme
         self._articles = discover_faq_articles()
-        self.setFixedSize(max(700, max_width), max(500, max_height))
+        self._current_cols = 0
+        self.setMinimumSize(640, 440)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
 
         serif, sans, mono = get_font_families()
 
@@ -409,6 +409,7 @@ class FaqDialogCard(GlassCard):
         self._grid_layout.setSpacing(14)
         self._grid_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
         grid_scroll.setWidget(self._grid_host)
+        enable_smooth_scroll(grid_scroll)
         g_root.addWidget(grid_scroll, stretch=1)
 
         self._stack.addWidget(grid_page)
@@ -461,10 +462,18 @@ class FaqDialogCard(GlassCard):
             li {{ margin-bottom: 6px; }}
             """
         )
+        enable_smooth_scroll(self._browser)
         r_root.addWidget(self._browser, stretch=1)
         self._stack.addWidget(reader_page)
 
         self._render_grid("")
+
+    def resizeEvent(self, event) -> None:  # type: ignore[override]
+        super().resizeEvent(event)
+        w = self.width()
+        target_cols = 4 if w >= 1280 else (3 if w >= 820 else 2)
+        if target_cols != self._current_cols and hasattr(self, "_search_edit"):
+            self._render_grid(self._search_edit.text())
 
     def _on_tag_clicked(self, tag: str) -> None:
         self._search_edit.setText(f"#{tag}")
@@ -487,9 +496,11 @@ class FaqDialogCard(GlassCard):
         else:
             filtered = list(self._articles)
 
-        cols = 3 if self.width() >= 820 else 2
-        for c in range(cols):
-            self._grid_layout.setColumnStretch(c, 1)
+        w = self.width()
+        cols = 4 if w >= 1280 else (3 if w >= 820 else 2)
+        self._current_cols = cols
+        for c in range(4):
+            self._grid_layout.setColumnStretch(c, 1 if c < cols else 0)
 
         if not filtered:
             empty = QLabel(f"No FAQ guides matched “{query_text.strip()}”.")

@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/26 19:34:44 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/27 01:50:10 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/27 20:57:33 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -47,10 +47,17 @@ class BlurModalOverlay(QWidget):
         self._layout.setContentsMargins(28, 28, 28, 28)
         self.hide()
 
-    def present(self, card: QWidget) -> None:
+    def present(self, card: QWidget, *, fill: bool = False) -> None:
         self.clear_modal()
         self._card = card
-        self._layout.addWidget(card, alignment=Qt.AlignmentFlag.AlignCenter)
+        if fill:
+            self._layout.setAlignment(Qt.AlignmentFlag(0))
+            self._layout.setContentsMargins(18, 18, 18, 18)
+            self._layout.addWidget(card)
+        else:
+            self._layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            self._layout.setContentsMargins(28, 28, 28, 28)
+            self._layout.addWidget(card, alignment=Qt.AlignmentFlag.AlignCenter)
         self.show()
         self.raise_()
         card.setFocus()

@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/26 19:16:14 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/27 20:43:42 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/27 20:56:03 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -19,6 +19,8 @@ from typing import Literal, Optional
 
 from PySide6.QtCore import (
     QEasingCurve,
+    QEvent,
+    QObject,
     QPointF,
     QRectF,
     Qt,
@@ -38,6 +40,7 @@ from PySide6.QtGui import (
     QRadialGradient,
 )
 from PySide6.QtWidgets import (
+    QAbstractScrollArea,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -1518,3 +1521,69 @@ class RedFlameIndicator(QWidget):
         inner.cubicTo(cx + 2.2, cy - 1.0, cx + 3.0, cy + 2.6, cx, cy + 6.0)
         painter.setBrush(QColor("#FDE047"))
         painter.drawPath(inner)
+
+
+class _SmoothScrollFilter(QObject):
+    """60 FPS eased wheel-scroll controller for any QScrollArea or QTextBrowser."""
+
+    def __init__(self, area: QAbstractScrollArea) -> None:
+        super().__init__(area)
+        self._area = area
+        self._current = 0.0
+        self._target = 0.0
+
+        self._timer = QTimer(self)
+        self._timer.setInterval(16)  # ~60 FPS
+        self._timer.timeout.connect(self._tick)
+
+        bar = area.verticalScrollBar()
+        bar.sliderPressed.connect(self._stop_anim)
+        area.viewport().installEventFilter(self)
+
+    def _stop_anim(self) -> None:
+        self._timer.stop()
+
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # type: ignore[override]
+        if event.type() == QEvent.Type.Wheel and watched is self._area.viewport():
+            bar = self._area.verticalScrollBar()
+            if bar.maximum() <= bar.minimum():
+                return False
+
+            pixel_y = event.pixelDelta().y()  # type: ignore[attr-defined]
+            angle_y = event.angleDelta().y()  # type: ignore[attr-defined]
+
+            if pixel_y != 0:
+                delta_px = float(pixel_y) * 1.15
+            elif angle_y != 0:
+                delta_px = float(angle_y) * 0.75  # ~90 px smooth glide per mouse notch
+            else:
+                return False
+
+            if not self._timer.isActive():
+                self._current = float(bar.value())
+                self._target = float(bar.value())
+
+            self._target = max(
+                float(bar.minimum()),
+                min(float(bar.maximum()), self._target - delta_px),
+            )
+            if not self._timer.isActive():
+                self._timer.start()
+            return True
+        return False
+
+    def _tick(self) -> None:
+        bar = self._area.verticalScrollBar()
+        diff = self._target - self._current
+        if abs(diff) < 0.6:
+            self._current = self._target
+            bar.setValue(int(round(self._target)))
+            self._timer.stop()
+            return
+        self._current += diff * 0.22
+        bar.setValue(int(round(self._current)))
+
+
+def enable_smooth_scroll(area: QAbstractScrollArea) -> None:
+    """Attach smooth eased wheel scrolling to a QScrollArea or QTextBrowser."""
+    area.setProperty("_lesi_smooth_scroll", _SmoothScrollFilter(area))

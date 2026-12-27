@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/27 20:28:21 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/27 20:48:01 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/27 20:57:12 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -49,6 +49,7 @@ from ui.widgets import (
     GlowingTitleLabel,
     MagicButton,
     RedFlameIndicator,
+    enable_smooth_scroll,
 )
 
 logger = get_logger(__name__)
@@ -134,6 +135,7 @@ class SettingsDrawer(GlassCard):
         lay.setContentsMargins(2, 2, 8, 86)
         lay.setSpacing(14)
         scroll.setWidget(body)
+        enable_smooth_scroll(scroll)
         root.addWidget(scroll, stretch=1)
 
         # Settings header inside the scroll body so it moves up & away when scrolling down

@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/26 19:37:02 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/27 20:49:17 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/27 21:00:27 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -485,9 +485,9 @@ class LesiMainWindow(QMainWindow):
     # Strict Blurred Popups, FAQ Grimoire & Close Guard
     # ------------------------------------------------------------------
 
-    def _show_blocking_modal(self, card: QWidget) -> None:
+    def _show_blocking_modal(self, card: QWidget, *, fill: bool = False) -> None:
         self._blur_effect.setBlurRadius(12.0)
-        self._modal_overlay.present(card)
+        self._modal_overlay.present(card, fill=fill)
 
     def _close_blocking_modal(self) -> None:
         self._modal_overlay.clear_modal()
@@ -518,13 +518,9 @@ class LesiMainWindow(QMainWindow):
         self._show_blocking_modal(card)
 
     def _open_faq(self) -> None:
-        card = FaqDialogCard(
-            self.theme,
-            max_width=int(self.width() * 0.94),
-            max_height=int(self.height() * 0.90),
-        )
+        card = FaqDialogCard(self.theme)
         card.closed.connect(self._close_blocking_modal)
-        self._show_blocking_modal(card)
+        self._show_blocking_modal(card, fill=True)
 
     def closeEvent(self, event) -> None:  # type: ignore[override]
         # Lock closing LESI while any blocking popup is open
