@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/26 19:16:14 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/27 02:04:30 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/27 20:00:27 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import math
+import random
 from typing import Literal, Optional
 
 from PySide6.QtCore import (
@@ -1333,3 +1334,119 @@ class FloatingCornerTrigger(QPushButton):
         painter.drawLine(QPointF(cx + 7.0, cy - 8.6), QPointF(cx + 7.0, cy + 6.8))
         painter.setBrush(frame_c)
         painter.drawRoundedRect(QRectF(cx - 8.6, cy + 6.8, 17.2, 3.5), 1.4, 1.4)
+
+
+class BlinkingEyeTriangle(QWidget):
+    """
+    Playful golden-yellow mystical triangle with a single eye that blinks
+    naturally every few seconds (used as the Uncharted folder icon).
+    """
+
+    def __init__(self, parent: Optional[QWidget] = None) -> None:
+        super().__init__(parent)
+        self._openness = 1.0  # 1.0 = fully open, 0.0 = closed
+        self._blinking = False
+        self._closing = True
+        self.setFixedSize(38, 38)
+        self.setCursor(Qt.CursorShape.WhatsThisCursor)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+
+        self._anim_timer = QTimer(self)
+        self._anim_timer.setInterval(20)
+        self._anim_timer.timeout.connect(self._step_blink)
+
+        self._schedule_timer = QTimer(self)
+        self._schedule_timer.setSingleShot(True)
+        self._schedule_timer.timeout.connect(self._start_blink)
+        self._schedule_next_blink()
+
+    def _schedule_next_blink(self) -> None:
+        self._schedule_timer.start(random.randint(2600, 5800))
+
+    def _start_blink(self) -> None:
+        self._blinking = True
+        self._closing = True
+        self._anim_timer.start()
+
+    def _step_blink(self) -> None:
+        if self._closing:
+            self._openness = max(0.0, self._openness - 0.22)
+            if self._openness <= 0.0:
+                self._closing = False
+        else:
+            self._openness = min(1.0, self._openness + 0.18)
+            if self._openness >= 1.0:
+                self._blinking = False
+                self._anim_timer.stop()
+                self._schedule_next_blink()
+        self.update()
+
+    def enterEvent(self, event) -> None:  # type: ignore[override]
+        # Give a cheeky quick blink when the user hovers over it
+        if not self._blinking:
+            self._start_blink()
+        super().enterEvent(event)
+
+    def paintEvent(self, event) -> None:  # type: ignore[override]
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+
+        w, h = float(self.width()), float(self.height())
+        cx, cy = w / 2.0, h / 2.0 + 2.0
+
+        # Soft golden aura behind the triangle
+        aura = QRadialGradient(QPointF(cx, cy), 19.0)
+        aura.setColorAt(0.0, QColor(255, 224, 66, 95))
+        aura.setColorAt(1.0, QColor(255, 224, 66, 0))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(aura)
+        painter.drawEllipse(QPointF(cx, cy), 19.0, 19.0)
+
+        # Golden-yellow equilateral triangle body
+        tri = QPainterPath()
+        tri.moveTo(cx, 4.0)
+        tri.lineTo(w - 4.0, h - 5.0)
+        tri.lineTo(4.0, h - 5.0)
+        tri.closeSubpath()
+
+        grad = QLinearGradient(cx, 4.0, cx, h - 5.0)
+        grad.setColorAt(0.0, QColor("#FFF07C"))
+        grad.setColorAt(0.55, QColor("#F5CC27"))
+        grad.setColorAt(1.0, QColor("#C99712"))
+
+        painter.setPen(QPen(QColor("#FFE97D"), 1.2))
+        painter.setBrush(grad)
+        painter.drawPath(tri)
+
+        # Subtle brick lines near the bottom of the pyramid
+        painter.setPen(QPen(QColor(138, 96, 8, 95), 0.9))
+        painter.drawLine(QPointF(8.5, h - 10.0), QPointF(w - 8.5, h - 10.0))
+        painter.drawLine(QPointF(cx, h - 10.0), QPointF(cx, h - 5.2))
+
+        # Single mystical eye in the center (squishes vertically when blinking)
+        eye_cy = cy + 0.5
+        eye_rx = 7.4
+        eye_ry = max(0.8, 4.8 * self._openness)
+
+        if self._openness > 0.12:
+            eye_path = QPainterPath()
+            eye_path.moveTo(cx - eye_rx, eye_cy)
+            eye_path.quadTo(cx, eye_cy - eye_ry * 1.65, cx + eye_rx, eye_cy)
+            eye_path.quadTo(cx, eye_cy + eye_ry * 1.65, cx - eye_rx, eye_cy)
+            eye_path.closeSubpath()
+
+            painter.setPen(QPen(QColor("#1B1408"), 1.2))
+            painter.setBrush(QColor("#FFFDF5"))
+            painter.drawPath(eye_path)
+
+            # Vertical slit pupil clipped inside the eye
+            painter.save()
+            painter.setClipPath(eye_path)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor("#140E1A"))
+            painter.drawEllipse(QPointF(cx, eye_cy), 1.6, max(1.2, eye_ry * 0.92))
+            painter.restore()
+        else:
+            # Closed eyelid line during the blink
+            painter.setPen(QPen(QColor("#1B1408"), 1.5))
+            painter.drawLine(QPointF(cx - eye_rx, eye_cy), QPointF(cx + eye_rx, eye_cy))

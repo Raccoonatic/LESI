@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/26 19:31:34 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/27 02:03:06 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/27 20:02:22 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -20,12 +20,12 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QComboBox,
+    QFrame,
     QHBoxLayout,
     QLabel,
     QLineEdit,
     QPushButton,
     QScrollArea,
-    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
@@ -37,6 +37,7 @@ from ui.assets import build_preview_lines
 from ui.theme import ThemeSpec, get_font_families, list_themes
 from ui.widgets import (
     AiutoButton,
+    BlinkingEyeTriangle,
     BlueFireCheckBox,
     GlassCard,
     GlowingTitleLabel,
@@ -49,6 +50,12 @@ TOKEN_TOOLTIP = (
     "DDD (Friday) • DD (Fri) • H (10) • m (45)\n"
     "TAG (custom text or IMG/VID) • TYPE (always IMG or VID)\n\n"
     "Cross-OS punctuation (- _ . ( ) [ ] spaces) is allowed. No stray letters or numbers."
+)
+
+UNCHARTED_TOOLTIP = (
+    "Uncharted Folder:\n"
+    "Files that are corrupt, unreadable, or have no valid date metadata\n"
+    "are safely copied untouched into this subfolder so nothing is ever lost."
 )
 
 
@@ -80,10 +87,10 @@ class SettingsDrawer(GlassCard):
         serif, _, mono = get_font_families()
 
         root = QVBoxLayout(self)
-        root.setContentsMargins(20, 14, 20, 16)
-        root.setSpacing(10)
+        root.setContentsMargins(20, 14, 20, 14)
+        root.setSpacing(8)
 
-        # Big, shiny, prevalent Settings header in Starlight Lilac
+        # Big, shiny, floating Settings title (no box behind it)
         title = GlowingTitleLabel(
             "Settings",
             color="#DEC4FF",
@@ -93,9 +100,16 @@ class SettingsDrawer(GlassCard):
         )
         root.addWidget(title)
 
+        # Fully transparent scroll area so there is zero box seam around header or footer
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setStyleSheet("QScrollArea { background: transparent; border: none; }")
+        scroll.viewport().setAutoFillBackground(False)
+        scroll.viewport().setStyleSheet("background: transparent;")
+
         body = QWidget()
+        body.setAutoFillBackground(False)
         body.setStyleSheet("background: transparent;")
         lay = QVBoxLayout(body)
         lay.setContentsMargins(2, 4, 8, 8)
@@ -103,60 +117,29 @@ class SettingsDrawer(GlassCard):
         scroll.setWidget(body)
         root.addWidget(scroll, stretch=1)
 
-        # --- 1. Live Format Preview + TAG (centered compact card) ---
-        preview_card = GlassCard(theme, radius=14, strong=False)
-        preview_card.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Preferred)
-        p_lay = QVBoxLayout(preview_card)
-        p_lay.setContentsMargins(16, 12, 16, 12)
-        p_lay.setSpacing(8)
-
-        p_head = self._section_heading("LIVE PREVIEW", serif, theme.accent_gold)
-        p_head.setToolTip("Preview always uses Friday, October 11, 1991 at 10:45 as the anchor date.")
-        p_lay.addWidget(p_head)
-
-        self._preview_img_lbl = QLabel("")
-        self._preview_img_lbl.setWordWrap(True)
-        self._preview_img_lbl.setStyleSheet(
-            f"font-family: '{mono}'; font-size: 14px; font-weight: 700; color: {theme.text_primary}; background: transparent;"
-        )
-        p_lay.addWidget(self._preview_img_lbl)
-
-        self._preview_vid_lbl = QLabel("")
-        self._preview_vid_lbl.setWordWrap(True)
-        self._preview_vid_lbl.setStyleSheet(
-            f"font-family: '{mono}'; font-size: 13px; color: {theme.text_muted}; background: transparent;"
-        )
-        p_lay.addWidget(self._preview_vid_lbl)
-
-        tag_row = QHBoxLayout()
-        tag_lbl = QLabel("TAG")
-        tag_lbl.setFixedWidth(48)
-        tag_lbl.setFont(self._serif_font(serif, 12))
-        tag_lbl.setStyleSheet(f"color: {theme.accent_ochre}; background: transparent;")
-        tag_lbl.setToolTip("Custom word inserted wherever TAG appears. Leave blank to default to IMG or VID.")
-        tag_row.addWidget(tag_lbl)
-
-        self.tag_edit = QLineEdit(config.tag)
-        self.tag_edit.setMinimumWidth(220)
-        self.tag_edit.setPlaceholderText("Optional tag (blank = IMG / VID)")
-        self.tag_edit.setToolTip("Custom text for the TAG token. Unsafe Windows characters are stripped automatically.")
-        self.tag_edit.textChanged.connect(self._refresh_validation_and_preview)
-        tag_row.addWidget(self.tag_edit, stretch=1)
-        p_lay.addLayout(tag_row)
-
-        lay.addWidget(preview_card, alignment=Qt.AlignmentFlag.AlignHCenter)
-
-        # --- 2. Naming & Folder Structure (with Blue-Fire Checkboxes on Layers) ---
+        # --- 1. Naming & Folders (Single Live Preview + Filename Template + TAG + Layers + Uncharted Eye) ---
         tpl_card = GlassCard(theme, radius=14, strong=False)
         t_lay = QVBoxLayout(tpl_card)
-        t_lay.setContentsMargins(16, 12, 16, 12)
-        t_lay.setSpacing(8)
+        t_lay.setContentsMargins(16, 14, 16, 14)
+        t_lay.setSpacing(10)
 
         t_head = self._section_heading("NAMING & FOLDERS", serif, theme.accent_gold)
         t_head.setToolTip(TOKEN_TOOLTIP)
         t_lay.addWidget(t_head)
 
-        fn_lbl = QLabel("Filename Slug")
+        # Single full-width live preview (defaults to IMG; anchored to Oct 11, 1991 10:45)
+        self._preview_lbl = QLabel("")
+        self._preview_lbl.setWordWrap(True)
+        self._preview_lbl.setToolTip("Live example using Friday, October 11, 1991 at 10:45 (defaults to IMG).")
+        self._preview_lbl.setStyleSheet(
+            f"font-family: '{mono}'; font-size: 13px; font-weight: 700; "
+            f"color: {theme.accent_ochre}; background-color: rgba(12, 16, 28, 145); "
+            "border-radius: 9px; padding: 9px 12px;"
+        )
+        t_lay.addWidget(self._preview_lbl)
+
+        # Filename Template
+        fn_lbl = QLabel("Filename Template")
         fn_lbl.setStyleSheet(f"color: {theme.text_secondary}; font-size: 13px; background: transparent;")
         t_lay.addWidget(fn_lbl)
 
@@ -171,6 +154,18 @@ class SettingsDrawer(GlassCard):
         self._filename_err_lbl.hide()
         t_lay.addWidget(self._filename_err_lbl)
 
+        # TAG right below Filename Template
+        tag_lbl = QLabel("Tag")
+        tag_lbl.setStyleSheet(f"color: {theme.text_secondary}; font-size: 13px; background: transparent;")
+        t_lay.addWidget(tag_lbl)
+
+        self.tag_edit = QLineEdit(config.tag)
+        self.tag_edit.setPlaceholderText("Optional tag (blank defaults to IMG / VID)")
+        self.tag_edit.setToolTip("Custom word inserted wherever TAG appears. Unsafe Windows characters are stripped automatically.")
+        self.tag_edit.textChanged.connect(self._refresh_validation_and_preview)
+        t_lay.addWidget(self.tag_edit)
+
+        # Folder Layers with Blue-Fire checkboxes
         layer_hdr = QHBoxLayout()
         l_lbl = QLabel("Folder Layers")
         l_lbl.setToolTip("Uncheck every layer for flat renaming directly inside the destination folder.")
@@ -191,26 +186,29 @@ class SettingsDrawer(GlassCard):
         for layer in config.folder_layers:
             self._add_layer_row(layer)
 
+        # Uncharted field with blinking yellow eye triangle instead of text label
         unch_row = QHBoxLayout()
-        unch_lbl = QLabel("Uncharted")
-        unch_lbl.setFixedWidth(86)
-        unch_lbl.setToolTip("Subfolder where corrupt or dateless files are kept untouched.")
-        unch_lbl.setStyleSheet(f"color: {theme.text_secondary}; font-size: 13px; background: transparent;")
-        unch_row.addWidget(unch_lbl)
+        unch_row.setSpacing(8)
+
+        eye_icon = BlinkingEyeTriangle()
+        eye_icon.setToolTip(UNCHARTED_TOOLTIP)
+        unch_row.addWidget(eye_icon)
 
         self.uncharted_edit = QLineEdit(config.uncharted_folder)
-        self.uncharted_edit.setToolTip("Folder name for files with corrupt or missing date metadata.")
+        self.uncharted_edit.setPlaceholderText("uncharted")
+        self.uncharted_edit.setToolTip(UNCHARTED_TOOLTIP)
         unch_row.addWidget(self.uncharted_edit, stretch=1)
         t_lay.addLayout(unch_row)
+
         lay.addWidget(tpl_card)
 
-        # --- 3. Drive Amulet (Centered Amulet + Keys) ---
+        # --- 2. Drive Amulet ---
         self.drive_amulet_section = DriveAmuletSection(theme)
         self.drive_amulet_section.testDriveRequested.connect(self.driveTestRequested.emit)
         self.drive_amulet_section.statusMessage.connect(self.driveNotice.emit)
         lay.addWidget(self.drive_amulet_section)
 
-        # --- 4. Theme & Updates Side-by-Side (Compact & Centered) ---
+        # --- 3. Theme & Updates Side-by-Side ---
         side_row = QHBoxLayout()
         side_row.setSpacing(12)
 
@@ -267,13 +265,15 @@ class SettingsDrawer(GlassCard):
         lay.addLayout(side_row)
         lay.addStretch(1)
 
-        # --- 5. Footer: Defaults | Aiuto | Apply (Defaults & Apply shrink when Aiuto grows!) ---
+        # --- 4. Floating Feedback & Action Buttons (No box behind them!) ---
         self._saved_feedback = QLabel("")
         self._saved_feedback.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._saved_feedback.setStyleSheet(f"color: {theme.status_safe}; font-size: 13px; background: transparent;")
+        self._saved_feedback.hide()
         root.addWidget(self._saved_feedback)
 
         footer = QHBoxLayout()
+        footer.setContentsMargins(0, 2, 0, 0)
         footer.setSpacing(8)
         footer.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
@@ -311,7 +311,6 @@ class SettingsDrawer(GlassCard):
         return lbl
 
     def _on_aiuto_hover(self, progress: float) -> None:
-        # When Aiuto grows on hover, sibling Defaults and Apply buttons subtly shrink
         sibling_scale = 1.0 - 0.14 * progress
         self.defaults_btn.set_scale_factor(sibling_scale)
         self.save_btn.set_scale_factor(sibling_scale)
@@ -404,28 +403,33 @@ class SettingsDrawer(GlassCard):
         if hasattr(self, "save_btn"):
             self.save_btn.setEnabled(valid)
 
+        _, _, mono = get_font_families()
         if not valid:
-            self._preview_img_lbl.setText(f"⚠ {err}")
-            self._preview_img_lbl.setStyleSheet(f"color: {self._theme.status_error}; font-size: 13px; background: transparent;")
-            self._preview_vid_lbl.setText("")
+            self._preview_lbl.setText(f"⚠ {err}")
+            self._preview_lbl.setStyleSheet(
+                f"color: {self._theme.status_error}; font-size: 13px; "
+                "background-color: rgba(35, 14, 22, 165); border-radius: 9px; padding: 9px 12px;"
+            )
             return
 
-        _, _, mono = get_font_families()
         try:
-            img_p, vid_p = build_preview_lines(
+            img_preview, _ = build_preview_lines(
                 self.filename_edit.text(),
                 self.current_layers(),
                 self.tag_edit.text(),
             )
-            self._preview_img_lbl.setStyleSheet(
-                f"font-family: '{mono}'; font-size: 14px; font-weight: 700; color: {self._theme.text_primary}; background: transparent;"
+            self._preview_lbl.setStyleSheet(
+                f"font-family: '{mono}'; font-size: 13px; font-weight: 700; "
+                f"color: {self._theme.accent_ochre}; background-color: rgba(12, 16, 28, 145); "
+                "border-radius: 9px; padding: 9px 12px;"
             )
-            self._preview_img_lbl.setText(f"IMG:  {img_p}")
-            self._preview_vid_lbl.setText(f"VID:  {vid_p}")
+            self._preview_lbl.setText(img_preview)
         except Exception as exc:
-            self._preview_img_lbl.setText(f"⚠ {exc}")
-            self._preview_img_lbl.setStyleSheet(f"color: {self._theme.status_error}; font-size: 13px; background: transparent;")
-            self._preview_vid_lbl.setText("")
+            self._preview_lbl.setText(f"⚠ {exc}")
+            self._preview_lbl.setStyleSheet(
+                f"color: {self._theme.status_error}; font-size: 13px; "
+                "background-color: rgba(35, 14, 22, 165); border-radius: 9px; padding: 9px 12px;"
+            )
 
     def _on_theme_selected(self) -> None:
         theme_id = str(self.theme_combo.currentData() or "midnight_slate")
@@ -444,6 +448,7 @@ class SettingsDrawer(GlassCard):
             self._add_layer_row(layer)
 
         self._saved_feedback.setText("Defaults restored — click Apply to save.")
+        self._saved_feedback.show()
         self._refresh_validation_and_preview()
 
     def build_config_snapshot(self, base: OrganizerConfig) -> OrganizerConfig:
@@ -467,6 +472,7 @@ class SettingsDrawer(GlassCard):
         self._config = updated
         self.settingsSaved.emit(updated)
         self._saved_feedback.setText("✦ Applied & saved to ~/.lesi/settings.json")
+        self._saved_feedback.show()
 
     def set_update_state(
         self,
