@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/26 19:16:14 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/27 22:53:32 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/27 23:53:40 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -1609,9 +1609,9 @@ class _SmoothScrollFilter(QObject):
             angle_y = event.angleDelta().y()  # type: ignore[attr-defined]
 
             if pixel_y != 0:
-                delta_px = float(pixel_y) * 1.75
+                delta_px = float(pixel_y) * 0.88
             elif angle_y != 0:
-                delta_px = float(angle_y) * 1.15  # ~138 px smooth glide per mouse notch (+50%)
+                delta_px = float(angle_y) * 0.58  # ~70 px smooth glide per mouse notch (-50%)
             else:
                 return False
 

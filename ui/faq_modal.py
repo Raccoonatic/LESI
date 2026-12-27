@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/26 21:13:00 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/27 22:55:19 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/27 23:54:15 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -542,18 +542,50 @@ def _format_inline_md(text: str) -> str:
     return escaped
 
 
+_STANDALONE_IMG_RE = re.compile(r"^!\[([^\]]*)\]\(([^)]+)\)$")
+
+
+def _render_img_tag(alt_spec: str, src: str) -> str:
+    """Parse ![Alt|width](src) into an <img> tag with optional width."""
+    width_attr = ""
+    alt_text = alt_spec
+    if "|" in alt_spec:
+        parts = alt_spec.rsplit("|", 1)
+        if parts[1].strip().isdigit():
+            alt_text = parts[0].strip()
+            width_attr = f' width="{parts[1].strip()}"'
+    return f'<img src="{html.escape(src.strip())}" alt="{html.escape(alt_text)}"{width_attr}>'
+
+
 def markdown_to_html(md_text: str) -> str:
     """Convert a docs/faq/*.md article into clean HTML for QTextBrowser."""
-    # Strip hidden HTML tag comments (e.g. <!-- tags: ... -->)
     cleaned = _TAG_COMMENT_RE.sub("", md_text)
 
     out: list[str] = []
     in_ul = False
     in_ol = False
     in_quote = False
+    pending_imgs: list[tuple[str, str]] = []
+
+    def flush_images() -> None:
+        if not pending_imgs:
+            return
+        if len(pending_imgs) == 1:
+            alt_s, src = pending_imgs[0]
+            out.append(f'<div align="center" style="margin: 12px 0;">{_render_img_tag(alt_s, src)}</div>')
+        else:
+            cells = "".join(
+                f'<td align="center" valign="middle" style="padding: 6px;">{_render_img_tag(a, s)}</td>'
+                for a, s in pending_imgs
+            )
+            out.append(
+                f'<table align="center" cellspacing="8" style="margin: 12px auto;"><tr>{cells}</tr></table>'
+            )
+        pending_imgs.clear()
 
     def close_blocks() -> None:
         nonlocal in_ul, in_ol, in_quote
+        flush_images()
         if in_ul:
             out.append("</ul>")
             in_ul = False
@@ -569,6 +601,24 @@ def markdown_to_html(md_text: str) -> str:
         if not line:
             close_blocks()
             continue
+
+        img_match = _STANDALONE_IMG_RE.match(line)
+        if img_match:
+            if in_ul or in_ol or in_quote:
+                # Close list/quote without clearing pending_imgs
+                if in_ul:
+                    out.append("</ul>")
+                    in_ul = False
+                if in_ol:
+                    out.append("</ol>")
+                    in_ol = False
+                if in_quote:
+                    out.append("</blockquote>")
+                    in_quote = False
+            pending_imgs.append((img_match.group(1), img_match.group(2)))
+            continue
+
+        flush_images()
 
         if line.startswith("### "):
             close_blocks()
@@ -593,14 +643,13 @@ def markdown_to_html(md_text: str) -> str:
                 out.append("<ul>")
                 in_ul = True
             out.append(f"<li>{_format_inline_md(line[2:].strip())}</li>")
-        elif re.match(r"^\d+\.\s+", line):
+        elif (ol_match := re.match(r"^(\d+)\.\s+(.+)$", line)):
             if in_ul or in_quote:
                 close_blocks()
             if not in_ol:
-                out.append("<ol>")
+                out.append(f'<ol start="{ol_match.group(1)}">')
                 in_ol = True
-            item_text = re.sub(r"^\d+\.\s+", "", line)
-            out.append(f"<li>{_format_inline_md(item_text)}</li>")
+            out.append(f"<li>{_format_inline_md(ol_match.group(2))}</li>")
         else:
             close_blocks()
             out.append(f"<p>{_format_inline_md(line)}</p>")
