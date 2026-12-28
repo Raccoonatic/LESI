@@ -1,0 +1,62 @@
+name: Build Windows LESI.exe
+
+on:
+  push:
+    branches: ["main"]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies and PyInstaller
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+
+      - name: Run automated test suite
+        run: pytest -v
+
+      - name: Prepare lightweight UI assets
+        run: python scripts/prepare_build_assets.py
+
+      - name: Build standalone LESI.exe
+        run: pyinstaller --clean --noconfirm lesi.spec
+
+      - name: Verify LESI.exe was produced
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "dist/LESI.exe")) {
+            Write-Error "dist/LESI.exe was not generated!"
+            exit 1
+          }
+          $sizeMB = [math]::Round((Get-Item "dist/LESI.exe").Length / 1MB, 2)
+          Write-Host "Built dist/LESI.exe ($sizeMB MB)"
+
+      - name: Upload LESI.exe artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LESI-Windows-x64
+          path: dist/LESI.exe
+          retention-days: 30
+
+      - name: Publish GitHub Release (on version tags v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/LESI.exe
+          generate_release_notes: true

@@ -15,10 +15,6 @@ __pycache__/
 .coverage
 htmlcov/
 
-# PyInstaller build artifacts (keep lesi.spec tracked for Step 4)
-build/
-dist/
-
 # Secrets & local runtime files (extra safety net alongside ~/.lesi/)
 credentials.json
 token.json
@@ -34,3 +30,9 @@ settings.json
 *~
 .DS_Store
 Thumbs.db
+
+# PyInstaller build artifacts (keep lesi.spec tracked for Step 4)
+build/
+build_assets/
+dist/
+!lesi.spec
