@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/26 19:16:14 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/27 23:53:40 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/28 00:04:08 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import math
 import random
+import time
 from typing import Literal, Optional
 
 from PySide6.QtCore import (
@@ -1580,13 +1581,15 @@ class RedFlameIndicator(QWidget):
 
 
 class _SmoothScrollFilter(QObject):
-    """60 FPS eased wheel-scroll controller for any QScrollArea or QTextBrowser."""
+    """60 FPS velocity-adaptive wheel-scroll controller for any QScrollArea or QTextBrowser."""
 
     def __init__(self, area: QAbstractScrollArea) -> None:
         super().__init__(area)
         self._area = area
         self._current = 0.0
         self._target = 0.0
+        self._last_wheel_ts = 0.0
+        self._last_dir = 0.0
 
         self._timer = QTimer(self)
         self._timer.setInterval(16)  # ~60 FPS
@@ -1609,11 +1612,26 @@ class _SmoothScrollFilter(QObject):
             angle_y = event.angleDelta().y()  # type: ignore[attr-defined]
 
             if pixel_y != 0:
-                delta_px = float(pixel_y) * 0.88
+                base_px = float(pixel_y) * 0.90
             elif angle_y != 0:
-                delta_px = float(angle_y) * 0.58  # ~70 px smooth glide per mouse notch (-50%)
+                base_px = float(angle_y) * 0.60  # Gentle ~72 px base when scrolling slowly
             else:
                 return False
+
+            # Velocity-based acceleration: 1.0x when scrolling slowly, up to ~3.2x on fast flicks
+            now = time.monotonic()
+            dt = now - self._last_wheel_ts
+            self._last_wheel_ts = now
+
+            direction = 1.0 if base_px > 0 else -1.0
+            if direction != self._last_dir or dt > 0.24:
+                accel = 1.0
+            else:
+                speed = max(0.0, min(1.0, (0.24 - dt) / 0.20))
+                accel = 1.0 + 2.2 * (speed ** 1.25)
+            self._last_dir = direction
+
+            delta_px = base_px * accel
 
             if not self._timer.isActive():
                 self._current = float(bar.value())
@@ -1636,7 +1654,7 @@ class _SmoothScrollFilter(QObject):
             bar.setValue(int(round(self._target)))
             self._timer.stop()
             return
-        self._current += diff * 0.25
+        self._current += diff * 0.28
         bar.setValue(int(round(self._current)))
 
 

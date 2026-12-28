@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/26 17:12:36 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/27 20:27:09 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/28 00:05:27 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -36,10 +36,24 @@ def main() -> None:
     from ui.single_instance import SingleInstanceGuard
     from ui.tooltips import FogTooltipFilter
 
+    # Ensures Windows displays LESI's custom icon in the taskbar instead of Python's default icon
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("Raccoonatic.LESI")
+        except Exception:
+            pass
+
     app = QApplication(sys.argv)
     app.setApplicationName("LESI")
     tooltip_filter = FogTooltipFilter(app)
     app.installEventFilter(tooltip_filter)
+
+    def _on_quit() -> None:
+        app.removeEventFilter(tooltip_filter)
+        tooltip_filter.shutdown()
+
+    app.aboutToQuit.connect(_on_quit)
 
     window: LesiMainWindow | None = None
 
@@ -56,6 +70,7 @@ def main() -> None:
 
     logger.info("Launching LESI PySide6 desktop application.")
     window = LesiMainWindow()
+    app.setWindowIcon(window.windowIcon())
     window.show()
 
     exit_code = app.exec()

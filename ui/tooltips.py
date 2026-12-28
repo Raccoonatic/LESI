@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/27 20:26:17 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/27 20:26:33 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/28 00:04:06 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -26,6 +26,7 @@ from PySide6.QtGui import (
     QRadialGradient,
 )
 from PySide6.QtWidgets import QWidget
+from shiboken6 import isValid
 
 from ui.theme import get_font_families
 
@@ -142,7 +143,15 @@ class FogTooltipFilter(QObject):
             cur = cur.parentWidget()
         return None, ""
 
+    def shutdown(self) -> None:
+        if isValid(self._popup):
+            self._popup.hide()
+            self._popup.close()
+        self._active_owner = None
+
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # type: ignore[override]
+        if not isValid(self._popup):
+            return False
         etype = event.type()
 
         if etype == QEvent.Type.ToolTip and isinstance(watched, QWidget):
