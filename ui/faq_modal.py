@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/26 21:13:00 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/27 23:54:15 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/28 01:43:32 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -18,8 +18,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
-from PySide6.QtCore import QEasingCurve, QPoint, QRect, QRectF, QSize, Qt, QVariantAnimation, Signal
-from PySide6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen
+from PySide6.QtCore import QEasingCurve, QPoint, QRect, QRectF, QSize, Qt, QUrl, QVariantAnimation, Signal
+from PySide6.QtGui import QColor, QDesktopServices, QFont, QLinearGradient, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
     QGridLayout,
     QHBoxLayout,
@@ -436,7 +436,9 @@ class FaqDialogCard(GlassCard):
         r_root.addLayout(r_head)
 
         self._browser = QTextBrowser()
-        self._browser.setOpenExternalLinks(True)
+        self._browser.setOpenExternalLinks(False)
+        self._browser.setOpenLinks(False)
+        self._browser.anchorClicked.connect(self._on_anchor_clicked)
         self._browser.setSearchPaths([str(get_faq_dir())])
         self._browser.setStyleSheet(
             f"""
@@ -460,6 +462,9 @@ class FaqDialogCard(GlassCard):
             code {{ background-color: rgba(34, 46, 70, 200); color: {theme.accent_ochre}; font-family: "{mono}"; padding: 2px 6px; }}
             blockquote {{ color: {theme.accent_ochre}; margin-left: 12px; padding-left: 12px; }}
             li {{ margin-bottom: 6px; }}
+            table {{ border-collapse: collapse; margin: 12px 0; width: 100%; }}
+            th {{ background-color: rgba(45, 212, 191, 35); color: #2DD4BF; text-align: left; padding: 8px 10px; border-bottom: 1px solid rgba(45, 212, 191, 90); }}
+            td {{ padding: 7px 10px; border-bottom: 1px solid rgba(125, 145, 185, 40); }}
             """
         )
         enable_smooth_scroll(self._browser)
@@ -515,6 +520,17 @@ class FaqDialogCard(GlassCard):
             card.tagClicked.connect(self._on_tag_clicked)
             self._grid_layout.addWidget(card, idx // cols, idx % cols)
 
+    def _on_anchor_clicked(self, url: QUrl) -> None:
+        raw = url.toString()
+        if raw.startswith(("http://", "https://", "mailto:")):
+            QDesktopServices.openUrl(url)
+            return
+        target_name = Path(raw).name.lower()
+        for art in self._articles:
+            if art.path.name.lower() == target_name:
+                self._open_article(art)
+                return
+
     def _open_article(self, article: FaqArticle) -> None:
         try:
             content = article.path.read_text(encoding="utf-8")
@@ -566,6 +582,21 @@ def markdown_to_html(md_text: str) -> str:
     in_ol = False
     in_quote = False
     pending_imgs: list[tuple[str, str]] = []
+
+    table_rows: list[list[str]] = []
+
+    def flush_table() -> None:
+        if not table_rows:
+            return
+        header = table_rows[0]
+        body_rows = table_rows[1:]
+        th_cells = "".join(f"<th>{_format_inline_md(c)}</th>" for c in header)
+        trs = [f"<tr>{th_cells}</tr>"]
+        for row in body_rows:
+            tds = "".join(f"<td>{_format_inline_md(c)}</td>" for c in row)
+            trs.append(f"<tr>{tds}</tr>")
+        out.append(f'<table>{"".join(trs)}</table>')
+        table_rows.clear()
 
     def flush_images() -> None:
         if not pending_imgs:

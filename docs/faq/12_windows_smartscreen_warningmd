@@ -1,0 +1,30 @@
+<!-- tags: windows, smartscreen, warning, security, unblock, exe, troubleshooting -->
+
+# Windows Warning: "Windows Protected Your PC"
+
+When you download `LESI.exe` on Windows and double-click it for the first time, Windows Defender SmartScreen may pop up a blue warning box saying **"Windows protected your PC — Microsoft Defender SmartScreen prevented an unrecognized app from starting."**
+
+## Why Does This Happen?
+
+LESI is completely safe—this warning does **not** mean a virus was found.
+
+Windows SmartScreen automatically flags **any** newly built `.exe` downloaded from the internet unless the developer pays hundreds of dollars a year for a commercial Code Signing Certificate and builds up thousands of downloads with Microsoft. Because LESI is a private, hand-crafted app compiled straight from its own source code via GitHub Actions, Microsoft simply doesn't recognize it yet.
+
+## Fix 1: Permanently Unblock `LESI.exe` (Recommended)
+
+Doing this once removes Windows's "downloaded from the internet" flag so SmartScreen will not interrupt you again:
+
+1. Right-click **`LESI.exe`** in File Explorer and choose **Properties**.
+2. Look at the very bottom of the **General** tab for a **Security** line.
+3. Check the box labeled **Unblock**.
+4. Click **Apply**, then **OK**.
+5. Double-click **`LESI.exe`**—it will launch immediately!
+
+## Fix 2: Run Anyway From the Blue Warning Popup
+
+If you already have the blue SmartScreen window open:
+
+1. Click **More info** (the underlined link on the left side of the warning).
+2. A **Run anyway** button will appear at the bottom—click it to launch LESI.
+
+> **Tip:** You only need to unblock a given copy of `LESI.exe` once. If you download a brand-new release version later, just repeat the quick **Properties -> Unblock** step on the new file.

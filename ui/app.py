@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/26 19:37:02 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/27 22:47:16 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/28 01:15:35 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -30,10 +30,12 @@ from PySide6.QtCore import (
 from PySide6.QtGui import QFont, QGuiApplication
 from PySide6.QtWidgets import (
     QFileDialog,
+    QFrame,
     QGraphicsBlurEffect,
     QHBoxLayout,
     QLabel,
     QMainWindow,
+    QScrollArea,
     QVBoxLayout,
     QWidget,
 )
@@ -84,6 +86,7 @@ from ui.widgets import (
     MagicButton,
     MagicPathField,
     TriMediaSwitch,
+    enable_smooth_scroll,
 )
 
 logger = get_logger(__name__)
@@ -138,16 +141,16 @@ class LesiMainWindow(QMainWindow):
         screen = QGuiApplication.primaryScreen()
         if screen is not None:
             geo = screen.availableGeometry()
-            init_w = max(820, int(geo.width() * 0.50))
-            init_h = max(600, int(geo.height() * 0.50))
+            init_w = min(geo.width() - 40, max(820, int(geo.width() * 0.56)))
+            init_h = min(geo.height() - 60, max(700, int(geo.height() * 0.72)))
             self.resize(init_w, init_h)
             self.move(
                 geo.left() + (geo.width() - init_w) // 2,
                 geo.top() + (geo.height() - init_h) // 2,
             )
         else:
-            self.resize(960, 660)
-        self.setMinimumSize(760, 560)
+            self.resize(960, 720)
+        self.setMinimumSize(640, 480)
 
         self._bridge = _WorkerBridge(self)
         self._connect_bridge()
@@ -183,8 +186,19 @@ class LesiMainWindow(QMainWindow):
     def _build_workspace(self) -> None:
         serif, sans, _ = get_font_families()
 
-        self._workspace = QWidget(self._stage)
+        self._ws_scroll = QScrollArea(self._stage)
+        self._ws_scroll.setWidgetResizable(True)
+        self._ws_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self._ws_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self._ws_scroll.setStyleSheet("QScrollArea { background: transparent; border: none; }")
+        self._ws_scroll.viewport().setAutoFillBackground(False)
+        self._ws_scroll.viewport().setStyleSheet("background: transparent;")
+
+        self._workspace = QWidget()
+        self._workspace.setAutoFillBackground(False)
         self._workspace.setStyleSheet("background: transparent;")
+        self._ws_scroll.setWidget(self._workspace)
+        enable_smooth_scroll(self._ws_scroll)
         self._ws_layout = QVBoxLayout(self._workspace)
         self._ws_layout.setContentsMargins(46, 18, 46, 36)
         self._ws_layout.setSpacing(12)
@@ -341,13 +355,13 @@ class LesiMainWindow(QMainWindow):
         w, h = self._root.width(), self._root.height()
         self._stage.setGeometry(0, 0, w, h)
         self._backdrop.setGeometry(0, 0, w, h)
-        self._workspace.setGeometry(0, 0, w, h)
+        self._ws_scroll.setGeometry(0, 0, w, h)
         self._drawer_scrim.setGeometry(0, 0, w, h)
         self._modal_overlay.setGeometry(0, 0, w, h)
 
-        side_pad = max(44, min(110, int(w * 0.08)))
+        side_pad = max(28, min(110, int(w * 0.08)))
         self._ws_layout.setContentsMargins(side_pad, 18, side_pad, 36)
-        self._center_wrap.setFixedWidth(min(760, max(540, w - side_pad * 2)))
+        self._center_wrap.setFixedWidth(min(760, max(420, w - side_pad * 2)))
 
         dw = self._drawer_width()
         dh = max(240, h - _DRAWER_MARGIN * 2)

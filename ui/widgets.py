@@ -6,7 +6,7 @@
 #    By: Mapache <luis.torcate@huellatina.org>       █░  ░░░ ░░ ░░░  ░█        #
 #                                                    ███████░░░░███████        #
 #    Created: 2026/12/26 19:16:14 by Mapache        ░▒▒██ ▓  ██  ▓ ██▒▒░       #
-#    Updated: 2026/12/28 00:04:08 by Mapache            ▒ ░██  ██░ ▒           #
+#    Updated: 2026/12/28 01:43:33 by Mapache            ▒ ░██  ██░ ▒           #
 #                                                          ██████              #
 #                                                                              #
 # **************************************************************************** #
@@ -954,6 +954,7 @@ class BlueFireCheckBox(QWidget):
         self._phase = 0.0
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFixedHeight(36)
+        self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
         if label_text:
             self.setMinimumWidth(152)
         else:

@@ -1,8 +1,10 @@
-<!-- tags: drive, amulet, oauth, credentials, setup, tutorial -->
+<!-- tags: drive, google cloud, oauth, credentials, keys, setup, tutorial -->
 
 # Connecting LESI to Google Drive
 
-To let LESI read, sort, upload, or download files from your Google Drive, you need to connect it once using a **Google Cloud Desktop Key** (stored privately on your computer in `~/.lesi/credentials.json` and never shared with anyone).
+To let LESI read, sort, upload, or download files from your Google Drive, you need to create a **Google Cloud Desktop Key** once. Your key stays strictly private on your computer in `~/.lesi/credentials.json` and is never shared with anyone.
+
+> Already have your keys or `credentials.json`? Jump straight to the [Drive Amulet Guide](05_drive_amulet.md) to plug them into LESI and sign in.
 
 ## Step 1: Create a Free Google Cloud Project
 
@@ -24,7 +26,7 @@ To let LESI read, sort, upload, or download files from your Google Drive, you ne
 
 ![Visual Aid|500](images/FAQ_02_IMG03.png)
 
-2. Then Select your `LESI` project (or create it again, sometimes the first try fails).
+2. Select your `LESI` project (or create it again—sometimes the first try fails).
 
 ![Visual Aid|900](images/FAQ_02_IMG04.png)
 
@@ -56,11 +58,11 @@ To let LESI read, sort, upload, or download files from your Google Drive, you ne
 
 ![Visual Aid|400](images/FAQ_02_IMG11.png)
 
-5. Then `Agree` -> `Continue` & `Create`.
+5. Click **Agree**, then **Continue** and **Create**.
 
 ![Visual Aid|400](images/FAQ_02_IMG13.png)
 
-6. Now go back to **Audience** and under **Test Users**, click **+ Add Users** and add your Gmail address.
+6. Go back to **Audience**, scroll to **Test Users**, click **+ Add Users**, and add your Gmail address.
 
 ![Visual Aid|600](images/FAQ_02_IMG14.png)
 
@@ -78,23 +80,10 @@ To let LESI read, sort, upload, or download files from your Google Drive, you ne
 
 ![Visual Aid|600](images/FAQ_02_IMG17.png)
 
-4. Click **Create**. Google will show your **Client ID**, **Client Secret**, and a **Download JSON** button.
+4. Click **Create**. Google will show your **Client ID**, **Client Secret**, and a **Download JSON** button. Download the JSON file (or keep the Client ID and Secret handy).
 
 ![Visual Aid|600](images/FAQ_02_IMG18.png)
 
-## Step 5: Awaken the Drive Amulet in LESI
+## Next Step: Awaken the Drive Amulet
 
-1. Open **Settings** (click the bobbing purple cog in the bottom-right corner of LESI).
-
-![Visual Aid|600](images/FAQ_02_IMG19.png)
-
-2. Scroll to the **Drive Amulet** section.
-3. Either click **Import JSON** and choose the file you downloaded, OR paste your **Client ID** and **Client Secret** and click **Save Keys**.
-4. Click **Awaken**. Your web browser will open—sign in with Google and approve access.
-5. Watch the Amulet turn **minty blue**! You are connected!
-
-## What the Amulet Colors Mean
-
-- **Pale / Dormant:** No Google Drive keys are saved yet.
-- **Fiery Orange-Red:** Keys are missing, expired, or sign-in failed—click **Awaken** to refresh.
-- **Minty Blue:** Connected and ready for all Drive transfers!
+Your Google Cloud keys are ready! Head over to the [Drive Amulet Guide](05_drive_amulet.md) to enter your keys into LESI and connect your account.
